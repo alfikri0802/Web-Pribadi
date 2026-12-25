@@ -1,0 +1,313 @@
+{
+  "meta": {
+    "title": "Ruang Kerja LT. 28",
+    "subtitle": "Studio & Arsip Personal — DJR / Devik JR",
+    "floorLevel": 28,
+    "scale": "1:50",
+    "language": "id",
+    "floorplanImage": "./denah.png",
+    "defaultLighting": "malam",
+    "roomDimensions": {
+      "width": 10.0,
+      "depth": 7.0,
+      "height": 3.2,
+      "bounds": {
+        "minX": -5.0,
+        "maxX": 5.0,
+        "minZ": -3.5,
+        "maxZ": 3.5
+      }
+    }
+  },
+  "palette": {
+    "baseDark": "#14171C",
+    "slate": "#232830",
+    "lightConcrete": "#E5E7EB",
+    "brassAccent": "#C9A25B",
+    "screenGlow": "#DCE8F5"
+  },
+  "layout": {
+    "walls": {
+      "north": { "type": "panoramic_glass", "z": -3.5, "mullionSpacing": 1.65 },
+      "east": { "type": "panoramic_glass", "x": 5.0, "mullionSpacing": 1.75 },
+      "west": { "type": "solid_concrete", "x": -5.0 },
+      "south": {
+        "type": "acoustic_wood_slat",
+        "z": 3.5,
+        "entranceDoor": { "centerX": -3.2, "width": 1.4, "height": 2.4, "material": "glass_black_frame" }
+      }
+    },
+    "furniture": {
+      "executiveDesk": {
+        "position": [1.55, 0.0, -0.82],
+        "size": { "width": 2.2, "depth": 0.85, "height": 0.75 },
+        "rotationY": -0.28,
+        "material": "dark_walnut_matte_steel"
+      },
+      "officeChair": {
+        "position": [1.32, 0.0, 0.0],
+        "rotationY": -0.2,
+        "type": "ergonomic_mesh_black"
+      },
+      "ultrawideMonitor": {
+        "position": [1.58, 1.08, -0.94],
+        "rotationY": -0.28
+      },
+      "interactiveLaptop": {
+        "position": [0.97, 0.76, -0.99],
+        "rotationY": -0.18
+      },
+      "deskLamp": {
+        "position": [2.32, 0.76, -0.6],
+        "type": "architectural_matte_brass"
+      },
+      "meetingTable": {
+        "position": [-2.3, 0.0, 0.6],
+        "radius": 0.55,
+        "height": 0.74,
+        "chairs": [
+          { "position": [-2.95, 0.0, 1.25], "rotationY": 2.35 },
+          { "position": [-1.65, 0.0, 1.25], "rotationY": -2.35 }
+        ]
+      },
+      "builtInShelving": {
+        "position": [-4.75, 0.0, -0.1],
+        "size": { "width": 0.5, "depth": 4.0, "height": 2.6 }
+      },
+      "credenza": {
+        "position": [2.0, 0.0, 3.18],
+        "size": { "width": 2.6, "depth": 0.55, "height": 0.8 }
+      },
+      "plants": [
+        { "type": "snake_plant", "position": [-4.2, 0.0, -2.8] },
+        { "type": "fiddle_leaf_fig", "position": [4.2, 0.0, 2.6] }
+      ]
+    }
+  },
+  "lightingPresets": [
+    {
+      "id": "siang",
+      "label": "Siang Cerah",
+      "skyTopColor": "#6C92BA",
+      "skyHorizonColor": "#DCE8F5",
+      "sunColor": "#FFF6E5",
+      "sunIntensity": 2.4,
+      "sunPosition": [12.0, 14.0, -10.0],
+      "ambientIntensity": 0.75,
+      "deskLampIntensity": 0.4,
+      "cityWindowGlow": 0.1
+    },
+    {
+      "id": "golden_hour",
+      "label": "Golden Hour",
+      "skyTopColor": "#2F364F",
+      "skyHorizonColor": "#D98E54",
+      "sunColor": "#FFB878",
+      "sunIntensity": 2.0,
+      "sunPosition": [14.0, 5.2, -9.0],
+      "ambientIntensity": 0.55,
+      "deskLampIntensity": 1.35,
+      "cityWindowGlow": 0.45
+    },
+    {
+      "id": "malam",
+      "label": "Malam Kota",
+      "skyTopColor": "#0A0E17",
+      "skyHorizonColor": "#1C2538",
+      "sunColor": "#8AA8D6",
+      "sunIntensity": 0.55,
+      "sunPosition": [8.0, 10.0, -12.0],
+      "ambientIntensity": 0.32,
+      "deskLampIntensity": 2.2,
+      "cityWindowGlow": 1.0
+    }
+  ],
+  "waypoints": [
+    {
+      "id": "01",
+      "code": "01 — PINTU KACA",
+      "menuLabel": "Pintu Kaca",
+      "scrollProgress": 0.0,
+      "headline": "Ruang Kerja LT. 28",
+      "description": "Studio digital, arsip eksperimen grafik, dashboard data, dan catatan reflektif di atas garis langit kota.",
+      "ctaLabel": "Jelajahi ruang ↓",
+      "camera": {
+        "position": [-3.1, 1.75, 2.75],
+        "target": [1.4, 1.18, -1.2],
+        "fov": 46
+      }
+    },
+    {
+      "id": "02",
+      "code": "02 — AREA DISKUSI",
+      "menuLabel": "Area Diskusi",
+      "scrollProgress": 0.33,
+      "headline": "Area Diskusi & Arsip",
+      "description": "Sudut rapat ringkas di samping rak buku, folder proyek, dan ringkasan catatan kerja.",
+      "camera": {
+        "position": [-0.5, 1.6, 2.15],
+        "target": [-2.8, 1.05, 0.15],
+        "fov": 44
+      }
+    },
+    {
+      "id": "03",
+      "code": "03 — MEJA KERJA",
+      "menuLabel": "Meja Kerja",
+      "scrollProgress": 0.68,
+      "headline": "Meja Kerja Utama",
+      "description": "Pusat kerja dengan monitor ultrawide dan laptop interaktif. Klik perangkat di meja untuk membuka catatan atau proyek.",
+      "camera": {
+        "position": [0.15, 1.52, 1.05],
+        "target": [1.6, 1.04, -0.85],
+        "fov": 42
+      }
+    },
+    {
+      "id": "04",
+      "code": "04 — TEPI JENDELA",
+      "menuLabel": "Tepi Jendela",
+      "scrollProgress": 1.0,
+      "headline": "Panorama Kota",
+      "description": "Sudut kaca dua sisi menghadap skyline lantai atas. Ganti suasana waktu di pojok atas antara Siang, Golden Hour, atau Malam Kota.",
+      "camera": {
+        "position": [3.6, 1.6, -0.75],
+        "target": [5.0, 1.32, -3.1],
+        "fov": 48,
+        "curveVia": [2.75, 1.58, 0.95]
+      }
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "laptop",
+      "label": "Terminal Laptop",
+      "category": "Catatan / Blog",
+      "title": "Laptop Interaktif — Terminal Arsip",
+      "subtitle": "Ketik perintah langsung di layar laptop",
+      "description": "Gunakan terminal ringkas untuk membuka profil, indeks catatan, daftar proyek, dan berpindah area ruangan.",
+      "position": [0.97, 0.96, -0.99],
+      "visibleAtWaypoints": ["03"],
+      "interactiveMode": "terminal",
+      "camera": {
+        "position": [0.72, 1.18, -0.22],
+        "target": [0.97, 0.88, -0.99],
+        "fov": 38
+      },
+      "tags": ["Catatan", "Interaktif", "Terminal"]
+    },
+    {
+      "id": "monitor",
+      "label": "Proyek & Dashboard",
+      "category": "Proyek",
+      "title": "Pameran Proyek & Eksperimen",
+      "subtitle": "Alat analisis chart, dashboard, dan web 3D",
+      "description": "Kumpulan karya teknis yang sedang dikerjakan dan diarsipkan dari meja kerja ini.",
+      "position": [1.58, 1.18, -0.94],
+      "visibleAtWaypoints": ["03"],
+      "camera": {
+        "position": [1.32, 1.24, 0.08],
+        "target": [1.58, 1.08, -0.94],
+        "fov": 40
+      },
+      "items": [
+        {
+          "name": "Skrip MQL4 SNR & Visual Backtest H4",
+          "summary": "Otomasi garis Support & Resistance di MetaTrader 4 lengkap dengan kotak profit/loss untuk pengujian breakout timeframe H4."
+        },
+        {
+          "name": "Dashboard Portfolio Excel (Dark Mode)",
+          "summary": "Visualisasi Revenue dan Margin berbasis PivotTable dan kartu KPI membulat dengan pemisahan lembar data, kalkulasi, dan tampilan."
+        },
+        {
+          "name": "Ruang Kantor 3D Interaktif",
+          "summary": "Halaman biodata dan blog berbasis WebGL dengan intro denah 2D dan navigasi scroll langsung di GitHub Pages."
+        }
+      ],
+      "tags": ["MQL4", "Excel", "WebGL"]
+    },
+    {
+      "id": "rak-arsip",
+      "label": "Profil & Latar",
+      "category": "Profil",
+      "title": "Devik JR (DJR)",
+      "subtitle": "Analisis grafik, data, & tulisan reflektif",
+      "description": "Ruang kerja digital untuk mendokumentasikan riset chart teknikal, visualisasi data, proyek perangkat keras mandiri, dan esai bertema konsistensi.",
+      "position": [-4.62, 1.4, -0.1],
+      "visibleAtWaypoints": ["01", "02"],
+      "camera": {
+        "position": [-2.45, 1.45, -0.15],
+        "target": [-4.72, 1.35, -0.18],
+        "fov": 44
+      },
+      "tags": ["Profil", "Arsip", "Tulisan"]
+    },
+    {
+      "id": "area-diskusi",
+      "label": "Diskusi & Kontak",
+      "category": "Area Diskusi / Kontak",
+      "title": "Sudut Diskusi",
+      "subtitle": "Kolaborasi alat analisis & eksperimen web",
+      "description": "Terbuka untuk obrolan teknis seputar dashboard visualisasi data, skrip MetaTrader 4, maupun pembuatan situs interaktif statis. Saluran diskusi tersedia melalui halaman repositori GitHub proyek ini.",
+      "position": [-2.3, 0.92, 0.6],
+      "visibleAtWaypoints": ["01", "02"],
+      "camera": {
+        "position": [-0.85, 1.42, 1.75],
+        "target": [-2.35, 0.82, 0.55],
+        "fov": 42
+      },
+      "tags": ["Kontak", "Kolaborasi"]
+    },
+    {
+      "id": "jendela-kota",
+      "label": "Skyline Lantai 28",
+      "category": "Suasana",
+      "title": "Pemandangan Ketinggian",
+      "subtitle": "Dinding kaca dua sisi — sudut timur laut",
+      "description": "Posisi meja diarahkan sedikit menyamping ke arah horizon kota. Gunakan kontrol suasana untuk melihat pantulan kaca saat siang, senja, atau malam.",
+      "position": [4.82, 1.55, -2.1],
+      "visibleAtWaypoints": ["04"],
+      "camera": {
+        "position": [3.2, 1.62, -0.95],
+        "target": [5.0, 1.45, -2.35],
+        "fov": 46
+      },
+      "tags": ["Panorama", "Pencahayaan"]
+    }
+  ],
+  "terminal": {
+    "promptPrefix": "djr@lt28:~$ ",
+    "welcomeLines": [
+      "DJR TERMINAL v1.0 — RUANG KERJA LT. 28",
+      "Ketik 'help' untuk melihat daftar perintah."
+    ],
+    "commands": {
+      "help": [
+        "profil   — ringkasan profil & fokus kerja",
+        "proyek   — daftar eksperimen & karya utama",
+        "catatan  — arsip tulisan & refleksi terbaru",
+        "kontak   — info diskusi & kolaborasi",
+        "tema     — ganti suasana (siang / golden_hour / malam)",
+        "clear    — bersihkan layar terminal"
+      ],
+      "profil": [
+        "Nama/Brand : Devik JR (DJR)",
+        "Fokus      : Analisis chart H4/H1, dashboard data Excel, skrip MQL4, dan blog 3D statis.",
+        "Pendekatan : Sederhana, terstruktur, dan bisa diakses cepat dari perangkat mobile maupun laptop."
+      ],
+      "proyek": [
+        "[01] Skrip MQL4 SNR & Backtest H4 (MetaTrader 4)",
+        "[02] Dashboard Portfolio Excel Dark Mode (KPI Revenue & Margin)",
+        "[03] Website Ruang Kerja 3D Interaktif (GitHub Pages)"
+      ],
+      "catatan": [
+        "- Menjaga konsistensi saat membangun sistem dari nol.",
+        "- Mengapa struktur risk-to-reward dan disiplin eksekusi mengalahkan firasat.",
+        "- Catatan perakitan & perbaikan perangkat keras harian."
+      ],
+      "kontak": [
+        "Diskusi teknis dan kolaborasi terbuka melalui halaman profil & repositori GitHub proyek ini."
+      ]
+    }
+  }
+}
