@@ -3,9 +3,20 @@
 Portofolio Three.js r174 untuk GitHub Pages. Denah naik menjadi model arsitektur yang diwarnai sebelum kamera masuk lewat pintu. **Lewati** atau pengaturan pengurangan gerak langsung membuka area pertama.
 
 - Gulir atau usap untuk menjelajah empat area. Tombol **Lihat area** memuat pintasan, Unduh CV, tiga suasana cahaya, mode orbit, kualitas grafis dan reset kamera.
-- Pilih **Tentang Saya** di area diskusi, **Portofolio** atau **Terminal Laptop** di meja kerja, dan **Kontak** di jendela. Tutup dengan × atau Esc.
+- Pilih **Tentang Saya** di area diskusi, **Portofolio** atau **Terminal Laptop** di meja kerja, dan **Kontak** di rak buku atau jendela. Tutup dengan × atau Esc.
 - Terminal menerima `help`, `tentang`, `proyek`, `kontak`, `cv`, `tema siang`, `tema golden_hour`, `tema malam`, dan `clear`. Perintah Inggris sebelumnya tetap tersedia.
-- `room.js` membangun geometri dan material dan `script.js` menangani tur dan antarmuka. Posisi utama, pencahayaan dan jalur kamera mengacu pada `ruangan.json`. Identitas mengikuti konten Al Fikri di HTML. Panorama kota berada di luar kaca. Foto kantor lama hanya dipakai sebagai cadangan jika 3D gagal dimuat.
+- `room.js` menyusun ruangan, `shapes.js` membentuk geometri, `materials.js` membuat tekstur PBR dan pencahayaan lingkungan, dan `script.js` menangani tur dan antarmuka. Posisi utama, pencahayaan dan jalur kamera mengacu pada `ruangan.json`. Identitas mengikuti konten Al Fikri di HTML. Panorama kota berada di luar kaca. Foto kantor lama hanya dipakai sebagai cadangan jika 3D gagal dimuat.
+
+## Tampilan dan kinerja
+
+Suasana awal adalah Golden Hour. Pilih Siang atau Malam Kota di **Lihat area**. Klik monitor untuk mengetik perintah pada layar proyek, atau laptop untuk membuka bantuan terminal. Tautan Portofolio di menu tetap langsung membuka deskripsi proyek.
+
+| Mode | Rasio piksel maksimum | Pantulan lingkungan PMREM | Bayangan |
+| --- | --- | --- | --- |
+| Ringan (awal) | 1 | 64 px per sisi | Bayangan kontak |
+| Tinggi | 1,5 | 256 px per sisi | Kontak dan peta bayangan PCF lembut 1024 px |
+
+Mode Ringan menurunkan resolusi sementara saat pergerakan kamera terasa berat. Render berhenti ketika kamera diam. Tekstur bahan 512 × 512 dibuat sekali di browser, dengan data relief dan kekasaran dalam satu tekstur per bahan.
 
 ## GitHub Pages
 

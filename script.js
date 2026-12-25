@@ -115,7 +115,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const menu = $("#areas"),
   opening = $("#opening");
 let focus = () => {},
-  timer,
+  pending,
   skip = reduced,
   selected = -1;
 function toggle(show) {
@@ -124,34 +124,37 @@ function toggle(show) {
 }
 $("#menu").onclick = () => toggle(menu.hidden);
 function closeFocus() {
-  clearTimeout(timer);
+  pending = null;
   selected = -1;
   focus(-1);
 }
-function panel(id, zoom = false) {
+function panel(objectId, zoom = false) {
   toggle(false);
-  clearTimeout(timer);
-  if (zoom) {
-    selected = id;
-    focus(id);
+  // The shelf and the corner window share contact content, with distinct views.
+  const id = objectId === 4 ? 2 : objectId;
+  const terminal = id === 3 || (zoom && id === 1);
+  function show() {
+    $("#title").textContent = pins[id].textContent;
+    document
+      .querySelectorAll("article")
+      .forEach((a, i) => (a.hidden = i !== (terminal ? 1 : [0, 3, 2][id])));
+    dialog.classList.toggle("console", terminal);
+    dialog.showModal();
+    if (terminal) {
+      run("clear");
+      run(id === 1 ? "projects" : "help");
+      input.value = "";
+      input.focus({ preventScroll: true });
+    }
   }
-  timer = setTimeout(
-    () => {
-      $("#title").textContent = pins[id].textContent;
-      document
-        .querySelectorAll("article")
-        .forEach((a, i) => (a.hidden = i !== [0, 3, 2, 1][id]));
-      dialog.classList.toggle("console", id === 3);
-      dialog.showModal();
-      if (id === 3) {
-        run("clear");
-        run("help");
-        input.value = "";
-        input.focus();
-      }
-    },
-    zoom && !reduced ? 840 : 0,
-  );
+  if (zoom && !document.body.classList.contains("static")) {
+    selected = objectId;
+    pending = show;
+    focus(objectId);
+  } else {
+    closeFocus();
+    show();
+  }
 }
 document
   .querySelectorAll("[data-id]")
@@ -201,7 +204,10 @@ function init(T, config, sky) {
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(46, 1, 0.018, 120);
-  const model = build(T, scene, config, sky);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMappingExposure = 0.94;
+  const model = build(T, scene, config, sky, renderer);
   const V = (a) => new T.Vector3(...a);
   const steps = config.waypoints;
   const curve = (points) => new T.CatmullRomCurve3(points.map(V));
@@ -225,6 +231,13 @@ function init(T, config, sky) {
     [1.8, 1, -1.15],
     d.target,
   ]);
+  // Keep labels off the desktop titles and the laptop prompt.
+  const pinPositions = [
+    [0, 0, 0],
+    [0.289, 0.102, 0.084],
+    [0, 0, 0],
+    [-0.065, 0.076, -0.015],
+  ].map((delta, i) => model.anchors[i].clone().add(V(delta)));
   const dots = [];
   let progress = 0,
     destination = 0,
@@ -232,6 +245,8 @@ function init(T, config, sky) {
     high = false,
     yaw = 0,
     pitch = 0,
+    orbitX = 0,
+    orbitY = 0,
     frame = 0,
     last,
     started,
@@ -280,6 +295,7 @@ function init(T, config, sky) {
   };
   $("#quality").onclick = () => {
     high = !high;
+    model.quality(high);
     renderer.shadowMap.enabled = high;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
@@ -297,9 +313,25 @@ function init(T, config, sky) {
   }
   addEventListener("scroll", onScroll);
   addEventListener("resize", size);
+  // Reduce the pixel budget during motion on slower devices only.
+  // Restore the full resolution on the last frame, then stop rendering.
+  let slowFrames = 0;
+  function drawingSize(moving) {
+    const limit = high ? 1.5 : 1;
+    const budget = moving && !high && slowFrames >= 3 ? 480000 : Infinity;
+    const ratio = Math.min(
+      devicePixelRatio,
+      limit,
+      Math.sqrt(budget / (innerWidth * innerHeight)),
+    );
+    if (renderer.getPixelRatio() !== ratio) {
+      renderer.setPixelRatio(ratio);
+      renderer.getDrawingBufferSize(model.resolution.value);
+    }
+  }
   function size() {
     camera.aspect = innerWidth / innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 1.5 : 1));
+    drawingSize(false);
     renderer.setSize(innerWidth, innerHeight);
     renderer.getDrawingBufferSize(model.resolution.value);
     onScroll();
@@ -323,6 +355,7 @@ function init(T, config, sky) {
     const t = skip ? 9 : (now - started) / 1000;
     const intro = t < 6.6;
     const alpha = reduced ? 1 : 1 - Math.exp(-Math.max(0, now - last) / 155);
+    if (now - last > 36) slowFrames = Math.min(3, slowFrames + 1);
     last = now;
     const damp = (a, b) =>
       Math.abs(a - b) < 0.0003 ? b : T.MathUtils.lerp(a, b, alpha);
@@ -345,32 +378,46 @@ function init(T, config, sky) {
         steps[i + 1].camera.fov,
         u * 3 - i,
       ) + (mobile ? 26 : 6);
-    if (free) {
+    orbitX = damp(orbitX, yaw);
+    orbitY = damp(orbitY, pitch);
+    if (free || orbitX || orbitY) {
       // Rotate around a point just ahead of the viewer, inside the walls.
       const pivot = eye.clone().lerp(target, 0.155);
       const offset = eye.clone().sub(pivot);
       const spherical = new T.Spherical().setFromVector3(offset);
-      spherical.theta += yaw;
-      spherical.phi = clamp(spherical.phi + pitch, 0.5, 2.6);
+      spherical.theta += orbitX;
+      spherical.phi = clamp(spherical.phi + orbitY, 0.5, 2.6);
       eye.copy(pivot).add(offset.setFromSpherical(spherical));
-      target.copy(pivot);
+      target.copy(eye).addScaledVector(offset, -1 / 0.155);
     }
     if (blend) {
-      const screen = model.screen;
-      const distance = Math.max(0.47, 0.605 / camera.aspect);
-      const poses = [
-        [-1.35, 1.26, 1.44],
-        [1.05, 1.24, 0.02],
-        [4.13, 1.56, -1.48],
-        [
-          screen.x - Math.sin(0.22) * distance,
-          screen.y,
-          screen.z + Math.cos(0.22) * distance,
-        ],
-      ];
-      eye.lerp(V(poses[detail]), blend);
-      target.lerp(model.anchors[detail], blend);
-      fov = T.MathUtils.lerp(fov, detail === 3 ? 36 : 41, blend);
+      const anchor = model.anchors[detail];
+      let closeUp = [
+        V([-1.6, 1.38, 1.43]),
+        null,
+        V([4.13, 1.56, -1.48]),
+        null,
+        V([-3.38, 1.43, 0.33]),
+      ][detail];
+      const screen = model.displays[detail];
+      if (screen) {
+        // Face the display along its physical normal. Project the real
+        // screen dimensions into CSS pixels, including after a resize.
+        const { width, height, normal } = screen;
+        const span = 2 * Math.tan(T.MathUtils.degToRad(18));
+        const distance = clamp(
+          width / (0.89 * camera.aspect * span),
+          height / (span * 0.72),
+          height / (span * 0.51),
+        );
+        closeUp = anchor.clone().addScaledVector(normal, distance);
+        const scale = innerHeight / (span * distance);
+        dialog.style.setProperty("--display-w", width * scale + "px");
+        dialog.style.setProperty("--display-h", height * scale + "px");
+      }
+      eye.lerp(closeUp, blend);
+      target.lerp(anchor, blend);
+      fov = T.MathUtils.lerp(fov, screen ? 36 : 41, blend);
     }
     model.room.scale.y = 0.005 + 0.995 * smooth(t, 1.25, 3.1);
     model.sweep.value = -0.05 + 1.5 * smooth(t, 3.12, 4.65);
@@ -402,14 +449,26 @@ function init(T, config, sky) {
     camera.lookAt(target);
     camera.fov = fov;
     camera.updateProjectionMatrix();
+    const moving =
+      intro ||
+      orbitX !== yaw ||
+      orbitY !== pitch ||
+      progress !== destination ||
+      blend !== (selected < 0 ? 0 : 1);
+    drawingSize(moving);
     renderer.render(scene, camera);
+    if (pending && blend === 1) {
+      const show = pending;
+      pending = null;
+      show();
+    }
     $("main").classList.toggle("tour", !intro);
     $(".intro").style.opacity = 1 - smooth(progress, 0, 0.115);
     $(".intro").hidden = free || progress >= 0.115;
     $("#step").textContent = steps[index].code;
     dots.forEach((dot, j) => dot.classList.toggle("on", index === j));
     pins.forEach((pin, j) => {
-      const pos = model.anchors[j].clone().project(camera);
+      const pos = pinPositions[j].clone().project(camera);
       pin.hidden =
         intro ||
         free ||
@@ -422,8 +481,7 @@ function init(T, config, sky) {
       pin.style.top =
         clamp(((1 - pos.y) * innerHeight) / 2, 130, innerHeight - 80) + "px";
     });
-    if (intro || progress !== destination || blend !== (selected < 0 ? 0 : 1))
-      frame = requestAnimationFrame(draw);
+    if (moving) frame = requestAnimationFrame(draw);
   }
   const ray = new T.Raycaster();
   function pick(e) {
@@ -434,11 +492,20 @@ function init(T, config, sky) {
       ),
       camera,
     );
+    // The closest opaque surface owns the click, even when it has no action.
     const hit = ray.intersectObjects(model.pickable, false)[0];
     if (!hit) return -1;
     return hit.object.userData.ids[hit.instanceId ?? 0];
   }
-  let down;
+  let down, hoverFrame;
+  function hover(e) {
+    const id = pick(e);
+    canvas.style.cursor = id >= 0 ? "pointer" : free ? "grab" : "";
+    pins.forEach((b, i) =>
+      b.classList.toggle("active", (id === 4 ? 2 : id) === i),
+    );
+  }
+  let latest;
   canvas.onpointerdown = (e) => {
     if (!menu.hidden) {
       toggle(false);
@@ -450,13 +517,21 @@ function init(T, config, sky) {
   canvas.onpointermove = (e) => {
     if (free && down) {
       yaw = down.yaw + (down.x - e.clientX) * 0.005;
-      pitch = down.pitch + (down.y - e.clientY) * 0.005;
+      pitch = clamp(down.pitch + (down.y - e.clientY) * 0.005, -1.25, 1.25);
       request();
     } else if (!down) {
-      const id = pick(e);
-      canvas.style.cursor = id >= 0 ? "pointer" : free ? "grab" : "";
-      pins.forEach((b, i) => b.classList.toggle("active", id === i));
+      latest = e;
+      if (!hoverFrame)
+        hoverFrame = requestAnimationFrame(() => {
+          hoverFrame = null;
+          if (!down) hover(latest);
+        });
     }
+  };
+  canvas.onpointerleave = () => {
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = null;
+    pins.forEach((b) => b.classList.remove("active"));
   };
   canvas.onpointercancel = () => (down = null);
   canvas.onpointerup = (e) => {
