@@ -1,3 +1,4 @@
+import { paintDisplay, hitsSearch } from "./displays.js";
 import { finishes, environment } from "./materials.js";
 import { shapes } from "./shapes.js";
 // Dimensions in metres. Static parts sharing geometry and finish are batched.
@@ -162,42 +163,83 @@ export function build(T, scene, config, sky, renderer) {
     part(roof, x, 3.082, 0, 0.035, 0.02, 6.4, 0xffe6bf, lit);
   const shelf = group(room, f.builtInShelving.position, Math.PI / 2);
 
+  // Reuse one atlas for the typography on all the spines.
+  const titles = [
+    "DESIGN",
+    "ARSIP",
+    "FORMA",
+    "JOURNAL",
+    "TYPE",
+    "TRAVEL",
+    "STUDIO",
+    "ATLAS",
+  ];
+  const ink = texture(1024, 512, (c) => {
+    for (const [i, title] of titles.entries()) {
+      c.save();
+      c.translate(64 + 128 * i, 256);
+      c.fillStyle = "#ecd49d";
+      c.fillRect(-48, -213, 96, 6);
+      c.fillRect(-48, 207, 96, 6);
+      c.rotate(-Math.PI / 2);
+      c.font = i % 2 ? "bold 48px Georgia" : "bold 46px Arial";
+      c.textAlign = "center";
+      c.fillText(title, 0, 14, 340);
+      c.restore();
+    }
+  });
+  const foil = new T.MeshStandardMaterial({
+    map: ink,
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.58,
+  });
+  const spines = titles.map((_, i) => {
+    const geo = plane.clone();
+    const uv = geo.attributes.uv;
+    for (let j = 0; j < uv.count; j++)
+      uv.setX(j, (uv.getX(j) + i) / titles.length);
+    return geo;
+  });
+  const colors = [
+    0x25405a, 0x9a4628, 0xd5be9e, 0x602e20, 0x292d38, 0x31564d, 0x995e31,
+    0xb2aaa1,
+  ];
+  const binding = bevel(0.05, 0.28, 0.02, 0.007, 1);
+  function book(p, w, h, d, tint) {
+    part(p, 0, 0, 0, w - 0.005, h - 0.006, d - 0.011, 0xe2d4b7, plain);
+    for (const sign of [-1, 1])
+      part(p, (sign * (w - 0.003)) / 2, 0, 0, 0.003, h, d, tint, cover);
+    part(p, 0, 0, d / 2 - 0.005, w / 0.05, h / 0.28, 1, tint, cover, binding);
+    const type = Math.floor(rand() * spines.length);
+    part(
+      p,
+      0,
+      0,
+      d / 2 + 0.0053,
+      w * 0.89,
+      h * 0.94,
+      1,
+      0xffffff,
+      foil,
+      spines[type],
+    );
+  }
   function books(p, x, y, z, n) {
-    const colors = [
-      0x354858, 0x9e4731, 0xd6ba8c, 0x49312d, 0x333a44, 0x2f574a, 0x957055,
-      0xd3cbb3,
-    ];
+    const start = x;
     for (let j = 0; j < n; j++) {
-      const h = 0.205 + rand() * 0.143,
-        w = 0.027 + rand() * 0.039,
-        d = 0.15 + rand() * 0.07;
-      const spine = z + d / 2;
-      part(
-        p,
-        x,
-        y + h / 2,
-        z,
-        w,
-        h,
-        d,
-        colors[Math.floor(rand() * colors.length)],
-        cover,
-      );
-      part(p, x, y + h, z - 0.005, w - 0.006, 0.002, d - 0.014, white);
-      for (const top of [0.14, 0.85])
-        part(p, x, y + h * top, spine, w * 0.87, 0.003, 0.002, gold, metal);
-      for (let line = 0; line < 3; line++)
-        part(
-          p,
-          x,
-          y + h * 0.68 - line * 0.009,
-          spine,
-          w * (0.32 + rand() * 0.38),
-          0.003,
-          0.002,
-          white,
-        );
-      x += w + 0.004;
+      const h = 0.226 + rand() * 0.13,
+        w = 0.031 + rand() * 0.032,
+        d = 0.15 + rand() * 0.067;
+      const lean = j === n - 1 && x - start < 0.69 && n % 2 ? -0.21 : 0;
+      const volume = group(p, [
+        x + w / 2 - (Math.sin(lean) * h) / 2,
+        y + (Math.cos(lean) * h) / 2 - (Math.sin(lean) * w) / 2,
+        z + rand() * 0.023,
+      ]);
+      volume.rotation.z = lean;
+      book(volume, w, h, d, colors[Math.floor(rand() * colors.length)]);
+      x += w + 0.003;
     }
   }
   // Warm strip lighting on the rear panels without 20 extra lights.
@@ -234,7 +276,8 @@ export function build(T, scene, config, sky, renderer) {
   const orbitRing = new T.TorusGeometry(0.135, 0.005, 7, 36);
   for (let i = 0; i < 6; i++) {
     const y = 0.4 + i * 0.44;
-    part(shelf, 0, y, 0, 4, 0.045, 0.5, oak, timber);
+    rounded(shelf, 0, y, 0, 4, 0.045, 0.5, 0.006, oak, timber);
+    part(shelf, 0, y - 0.009, 0.251, 3.99, 0.003, 0.002, gold, metal);
     part(shelf, 0, y - 0.025, 0.21, 4, 0.012, 0.02, 0xffce76, lit);
     if (i === 5) break;
     for (let j = -2; j < 2; j++) {
@@ -244,7 +287,7 @@ export function build(T, scene, config, sky, renderer) {
           j * 0.99 + 0.09,
           y + 0.024,
           0.09,
-          6 + Math.floor(rand() * 9),
+          9 + Math.floor(rand() * 7),
         );
       else if (i === 2 || i === 1) {
         const center = j + 0.5;
@@ -288,17 +331,25 @@ export function build(T, scene, config, sky, renderer) {
           o.rotation.set(ring * 0.65, 0.45 - ring * 0.46, 0);
         }
       } else if (i % 2 === 0) {
-        for (let k = 0; k <= 4; k++)
-          part(
+        for (let k = 0; k < 5; k++) {
+          const volume = group(
             shelf,
-            j + 0.51,
-            y + 0.055 + k * 0.055,
-            0.06,
-            0.38 + rand() * 0.08,
-            0.051,
-            0.24,
-            [dark, white, 0x923919][k % 3],
+            [
+              j + 0.49 + rand() * 0.038,
+              y + 0.051 + k * 0.052,
+              0.067 + rand() * 0.02,
+            ],
+            (rand() - 0.5) * 0.13,
           );
+          volume.rotation.z = Math.PI / 2;
+          book(
+            volume,
+            0.052,
+            0.36 + rand() * 0.092,
+            0.23,
+            colors[(k + i + 1) % 8],
+          );
+        }
       } else {
         part(
           shelf,
@@ -383,8 +434,95 @@ export function build(T, scene, config, sky, renderer) {
   plant(4.1, 0, -3, 0.87);
   plant(-3.8, 0, 2.95, 0.87);
   const meeting = group(room, f.meetingTable.position);
-  part(meeting, 0, 0.71, 0, 1.1, 0.06, 1.1, oak, timber, cyl);
-  part(meeting, 0, 0.35, 0, 0.12, 0.7, 0.12, gold, metal, cyl);
+  // Rolled solid edge, inset brass band and a fluted pedestal.
+  const edgeProfile = [
+    [0.489, 0.67],
+    [0.536, 0.689],
+    [0.546, 0.696],
+    [0.55, 0.709],
+    [0.55, 0.727],
+    [0.546, 0.736],
+    [0.538, 0.74],
+  ];
+  const edge = new T.LatheGeometry(
+    edgeProfile.map(([r, y]) => new T.Vector2(r, y)),
+    80,
+  );
+  part(meeting, 0, 0, 0, 1, 1, 1, 0x82401f, timber, edge);
+  const top = new T.CylinderGeometry(0.539, 0.535, 0.021, 80);
+  part(meeting, 0, 0.7295, 0, 1, 1, 1, 0x965132, timber, top);
+  part(
+    meeting,
+    0,
+    0.71,
+    0,
+    1.104,
+    0.005,
+    1.104,
+    gold,
+    metal,
+    new T.CylinderGeometry(0.5, 0.5, 1, 80),
+  );
+  part(meeting, 0, 0.675, 0, 1.002, 0.023, 1.002, 0x402318, timber, cyl);
+  part(meeting, 0, 0.347, 0, 0.325, 0.61, 0.325, 0x462719, timber, cyl);
+  for (let k = 0; k < 44; k++) {
+    const a = (k * Math.PI) / 22;
+    part(
+      meeting,
+      Math.sin(a) * 0.163,
+      0.35,
+      Math.cos(a) * 0.163,
+      0.021,
+      0.602,
+      0.021,
+      oak,
+      timber,
+      wire,
+    );
+  }
+  for (const y of [0.06, 0.647])
+    part(meeting, 0, y, 0, 0.352, 0.033, 0.352, gold, metal, cyl);
+  const cup = group(meeting, [0.26, 0.741, -0.145], -0.43);
+  shadow(cup, 0, 0.001, 0, 0.265, 0.265);
+  part(cup, 0, 0.007, 0, 0.184, 0.013, 0.184, white, plain, cyl);
+  const profile = [
+    [0.035, 0],
+    [0.04, 0.009],
+    [0.049, 0.048],
+    [0.05, 0.077],
+    [0.046, 0.077],
+    [0.045, 0.051],
+    [0.03, 0.01],
+  ];
+  part(
+    cup,
+    0,
+    0.013,
+    0,
+    1,
+    1,
+    1,
+    white,
+    plain,
+    new T.LatheGeometry(
+      profile.map(([r, y]) => new T.Vector2(r, y)),
+      32,
+    ),
+  );
+  part(cup, 0, 0.079, 0, 0.091, 0.002, 0.091, 0x301811, plain, cyl);
+  part(
+    cup,
+    0.052,
+    0.056,
+    0,
+    1,
+    1,
+    1,
+    white,
+    plain,
+    new T.TorusGeometry(0.023, 0.005, 8, 20),
+  );
+
   part(meeting, 0, 0.03, 0, 0.61, 0.05, 0.61, dark, plain, cyl);
   shadow(meeting, 0, 0.006, 0, 1.16, 1.16);
   shadow(meeting, 0, 0.008, 0, 2.4, 2.4);
@@ -447,6 +585,47 @@ export function build(T, scene, config, sky, renderer) {
   );
   rod(folder, [0.08, 0.009, 0.181], [0.098, 0.009, 0.181], 0.015, gold, metal);
   plant(-2.33, 0.74, 0.35, 0.3);
+  // Curved wraparound backrest and piping follow the same arc.
+  const backAngle = 1.31;
+  function curvePoint(a, y, r) {
+    const radius = r;
+    return new T.Vector3(
+      radius * Math.sin(a),
+      y - 0.111 * a * a,
+      0.036 - radius * Math.cos(a) - 0.11 * (y - 0.59),
+    );
+  }
+  function rail(y, r) {
+    const points = Array.from({ length: 25 }, (_, i) => {
+      const a = backAngle * (i / 12 - 1);
+      const p = curvePoint(a, y, r);
+      if (y < 0.7) p.y += 0.106 * a * a;
+      return p;
+    });
+    return new T.TubeGeometry(
+      new T.CatmullRomCurve3(points),
+      30,
+      0.004,
+      6,
+      false,
+    );
+  }
+  const seamTop = rail(0.92, 0.299),
+    seamBottom = rail(0.612, 0.299);
+  const shell = new T.BoxGeometry(1, 1, 1, 28, 5, 2);
+  const vertices = shell.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const a = vertices.getX(i) * 2 * backAngle;
+    const t = vertices.getY(i) + 0.5;
+    const point = curvePoint(
+      a,
+      0.613 + 0.305 * t,
+      0.299 - vertices.getZ(i) * 0.064,
+    );
+    point.y += 0.106 * a * a * (1 - t);
+    vertices.setXYZ(i, ...point.toArray());
+  }
+  shell.computeVertexNormals();
   for (const item of f.meetingTable.chairs) {
     const p = group(room, item.position, item.rotationY);
     for (const i of [-1, 1])
@@ -459,28 +638,42 @@ export function build(T, scene, config, sky, renderer) {
           dark,
         );
 
-    rounded(p, 0, 0.469, 0, 0.552, 0.115, 0.531, 0.055, 0xb66e45, cover);
-    rounded(
-      p,
-      0,
-      0.713,
-      -0.209,
-      0.549,
-      0.438,
-      0.11,
-      0.054,
-      0xa35b38,
-      cover,
-    ).rotation.x = -0.18;
-    for (const sign of [-1, 1])
+    rounded(p, 0, 0.414, 0, 0.533, 0.046, 0.506, 0.022, 0x653518, timber);
+    rounded(p, 0, 0.484, 0, 0.554, 0.109, 0.513, 0.053, 0xb47349, cover);
+    part(p, 0, 0, 0, 1, 1, 1, 0x984625, cover, shell);
+    part(p, 0, 0, 0, 1, 1, 1, 0xe4a071, cover, seamTop);
+    part(p, 0, 0, 0, 1, 1, 1, 0x593021, timber, seamBottom);
+    for (const sign of [-1, 1]) {
       rod(
         p,
-        [sign * 0.21, 0.39, -0.159],
-        [sign * 0.21, 0.65, -0.25],
-        0.035,
+        [sign * 0.217, 0.407, -0.163],
+        [sign * 0.217, 0.643, -0.175],
+        0.031,
         gold,
         metal,
       );
+      rod(
+        p,
+        [sign * 0.248, 0.421, 0.064],
+        [sign * 0.285, 0.632, -0.044],
+        0.022,
+        0x573527,
+        timber,
+      );
+      for (const k of [-1, 1])
+        part(
+          p,
+          sign * 0.23,
+          0.021,
+          k * 0.22,
+          0.041,
+          0.04,
+          0.041,
+          gold,
+          metal,
+          cyl,
+        );
+    }
     shadow(p, 0, 0.004, 0, 1.14, 1.14);
     for (const i of [-1, 1])
       for (const j of [-1, 1])
@@ -833,11 +1026,52 @@ export function build(T, scene, config, sky, renderer) {
     metal,
   );
   rounded(monitor, 0, 0, -0.033, 0.263, 0.149, 0.057, 0.022, dark);
-  const laptop = group(desk, [-0.683, 0.9, 0.023], 0.06);
-  keyboard(laptop, 0, -0.137, 0.09, 0.349);
-  rounded(laptop, 0, -0.141, 0.157, 0.38, 0.014, 0.299, 0.006, 0x999a9a, metal);
+  // A separate hinge keeps the base level when the lid tilts.
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 6; i++)
+      part(
+        monitor,
+        sign * (0.24 + i * 0.018),
+        -0.183,
+        0.011,
+        0.011,
+        0.001,
+        0.002,
+        0x656870,
+        metal,
+      );
+  }
+  const basePlate = group(desk, [-0.683, 0.9, 0.023], 0.06);
+  for (const s of [-1, 1])
+    part(
+      basePlate,
+      s * 0.131,
+      -0.129,
+      0.012,
+      0.018,
+      0.082,
+      0.018,
+      0x999da3,
+      metal,
+      cyl,
+    ).rotation.z = Math.PI / 2;
+  const laptop = group(basePlate, [0, -0.006, -0.011]);
+  laptop.rotation.x = -0.18;
+  keyboard(basePlate, 0, -0.137, 0.09, 0.349);
   rounded(
-    laptop,
+    basePlate,
+    0,
+    -0.141,
+    0.157,
+    0.38,
+    0.014,
+    0.299,
+    0.006,
+    0x999a9a,
+    metal,
+  );
+  rounded(
+    basePlate,
     0,
     -0.133,
     0.239,
@@ -850,79 +1084,28 @@ export function build(T, scene, config, sky, renderer) {
   );
   function screen(p, w, h, small) {
     rounded(p, 0, 0, 0, w + 0.014, h + 0.015, 0.022, 0.006, 0x1c1e22);
-    const map = texture(small ? 1024 : 1536, small ? 640 : 640, (c) => {
-      const w = c.canvas.width;
-      const grad = c.createLinearGradient(0, 0, w, 620);
-      grad.addColorStop(0, "#07141e");
-      grad.addColorStop(0.55, "#142837");
-      grad.addColorStop(1, "#09111a");
-      c.fillStyle = grad;
-      c.fillRect(0, 0, w, 640);
-      if (!small) {
-        for (let i = 0; i < 110; i++) {
-          c.beginPath();
-          c.moveTo(470, 630 + i * 2);
-          c.bezierCurveTo(
-            1090,
-            410 - i * 6,
-            1010 + i * 4,
-            560 + i * 3,
-            1600,
-            30 + i * 2,
-          );
-          c.strokeStyle = i < 60 ? "#eeb579b0" : "#89c7d580";
-          c.lineWidth = 2;
-          c.stroke();
-        }
-      }
-      c.fillStyle = "#0b1118";
-      c.fillRect(0, 0, w, 64);
-      for (const [i, color] of ["#e28261", "#ebba76", "#7dbfa7"].entries()) {
-        c.fillStyle = color;
-        c.beginPath();
-        c.arc(39 + i * 31, 32, 8, 0, 7);
-        c.fill();
-      }
-      c.font = "24px monospace";
-      c.fillStyle = "#a1b6bf";
-      c.fillText(
-        "AF  /  studio   —   " + (small ? "terminal" : "portfolio.js"),
-        156,
-        41,
-      );
-      c.fillStyle = "#e9b77d";
-      c.font = "bold 35px monospace";
-      c.fillText(small ? "fikri:~$ help _" : "01   /   SELECTED WORK", 70, 186);
-      c.fillStyle = "#edf2f4";
-      c.font = small ? "36px monospace" : "90px Georgia";
-      c.fillText(
-        small ? "about   projects   contact" : "Studio LT. 28",
-        70,
-        small ? 270 : 310,
-      );
-      c.fillStyle = "#98caba";
-      c.font = "31px monospace";
-      c.fillText(
-        small ? "› clear   cv   tema" : "Three.js   /   WebGL   /   JavaScript",
-        70,
-        386,
-      );
-      c.fillStyle = "#e8ceaa";
-      c.fillText(small ? "fikri:~$ _" : "›  Buka proyek  ↗", 70, 531);
-    });
+    const map = texture(small ? 1024 : 1536, 640, (c) =>
+      paintDisplay(c, small),
+    );
     map.anisotropy = 4;
+    const display = new T.MeshBasicMaterial({ map, toneMapped: false });
+    if (!small) display.userData.searchField = hitsSearch;
+    part(p, 0, 0, 0.0112, w, h, 1, 0xffffff, display, plane);
+    part(p, 0, 0, -0.011, 0.994 * w, 0.989 * h, 0.004, 0x64676f, metal);
     part(
       p,
       0,
-      0,
-      0.0112,
-      w,
-      h,
-      1,
-      0xffffff,
-      new T.MeshBasicMaterial({ map, toneMapped: false }),
-      plane,
+      h / 2 + 0.003,
+      0.0114,
+      0.004,
+      0.004,
+      0.002,
+      0x202834,
+      plain,
+      ball,
     );
+    if (small)
+      part(p, 0, -h / 2 - 0.003, 0.0114, 0.342, 0.004, 0.001, 0x373b42, metal);
     part(
       p,
       w * 0.43,
@@ -943,7 +1126,16 @@ export function build(T, scene, config, sky, renderer) {
     while (obj && obj !== root) obj = obj.parent;
     return !!obj;
   }
-  const targets = [meeting, monitor, null, laptop, shelf, chair, desk];
+  const targets = [
+    meeting,
+    monitor,
+    null,
+    laptop,
+    shelf,
+    chair,
+    desk,
+    basePlate,
+  ];
   const pickable = [];
   for (const { mat, geo, list } of batches.values()) {
     for (const root of [room, roof, south]) {
@@ -960,7 +1152,7 @@ export function build(T, scene, config, sky, renderer) {
         batch.setColorAt(i, new T.Color(color));
         const id = targets.findIndex((t) => t && ancestor(obj, t));
         obj.removeFromParent();
-        return id >= 5 ? 1 : id;
+        return id === 7 ? 3 : id >= 5 ? 1 : id;
       });
       root.add(batch);
       if (mat !== glass && mat !== shade && mat !== wash) pickable.push(batch);
@@ -1018,41 +1210,6 @@ export function build(T, scene, config, sky, renderer) {
   city.position.y = 5;
   scene.add(city);
   scene.background = new T.Color(0x181d24);
-  const sweep = { value: 2 },
-    resolution = { value: new T.Vector2() };
-  for (const { mat } of batches.values()) {
-    if (mat === shade) continue;
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.sweep = sweep;
-      shader.uniforms.resolution = resolution;
-      shader.vertexShader =
-        "varying vec3 clayNormal;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          `
- #include <begin_vertex>
- #ifdef USE_INSTANCING
- clayNormal=normalize(normalMatrix*mat3(instanceMatrix)*normal);
- #else
- clayNormal=normalize(normalMatrix*normal);
- #endif
- `,
-        );
-      shader.fragmentShader =
-        "varying vec3 clayNormal;uniform float sweep;uniform vec2 resolution;\n" +
-        shader.fragmentShader.replace(
-          "#include <colorspace_fragment>",
-          `
- #include <colorspace_fragment>
- vec2 pos=gl_FragCoord.xy/resolution;
- float boundary=smoothstep(sweep-.016,sweep+.016,pos.x+.38*(1.-pos.y));
- vec3 n=normalize(clayNormal);
- float clay=.66+.24*dot(n,normalize(vec3(.48,.84,.35)))+.09*dot(gl_FragColor.rgb,vec3(.33));
- gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(clay,clay*.99,clay*.955),boundary);
- `,
-        );
-    };
-  }
   function theme(id) {
     const preset = config.lightingPresets.find((t) => t.id === id);
     daylight.value = id === "siang" ? 1 : 0;
@@ -1089,12 +1246,6 @@ export function build(T, scene, config, sky, renderer) {
   theme(config.meta.defaultLighting);
   return {
     quality,
-    room,
-    roof,
-    south,
-    city,
-    sweep,
-    resolution,
     pickable,
     theme,
     displays: {

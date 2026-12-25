@@ -19,14 +19,12 @@ html::-webkit-scrollbar {
   width: 0;
 }
 body:has(dialog[open]),
-body:has(#opening:not([hidden])),
 body.orbit {
   overflow: hidden;
 }
 main,
 canvas,
-.shade,
-#opening {
+.shade {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -109,8 +107,7 @@ footer {
   justify-content: space-between;
 }
 small,
-footer,
-#opening {
+footer {
   font: 12px monospace;
   letter-spacing: 1.7px;
 }
@@ -118,7 +115,6 @@ footer,
   width: 48px;
 }
 #menu,
-#skip,
 #explore,
 .pins button {
   border-radius: 40px;
@@ -230,43 +226,6 @@ h1 {
 .pins button:hover:after {
   background: white;
 }
-#opening {
-  background: #181e24;
-  z-index: 5;
-}
-#opening img {
-  position: absolute;
-  width: 100%;
-  top: 50%;
-  transform: translateY(-50%);
-  height: min(182vh, 178vw);
-  object-fit: contain;
-}
-#badge,
-#opening span,
-#opening section,
-#skip {
-  position: absolute;
-  left: 4%;
-  top: 5%;
-  text-shadow: 0 2px 6px black;
-}
-#opening span,
-#skip {
-  left: auto;
-  right: 4%;
-}
-#opening section,
-#skip {
-  top: auto;
-  bottom: 5%;
-}
-#progress {
-  height: 2px;
-  background: var(--gold);
-  margin-top: 10px;
-  transform-origin: left;
-}
 dialog {
   color: white;
   background: #0a1323f7;
@@ -305,10 +264,7 @@ article a {
 #contacts a {
   color: #96caff;
 }
-#contacts a:not([href]) {
-  color: #aaa;
-  cursor: auto;
-}
+
 #history,
 form,
 input {
@@ -377,8 +333,7 @@ article p,
 }
 @media (max-width: 650px) {
   small,
-  footer,
-  #opening {
+  footer {
     font-size: 10px;
     letter-spacing: 1px;
   }
@@ -394,15 +349,6 @@ article p,
   #hint {
     letter-spacing: 0;
   }
-  #opening img {
-    object-fit: contain;
-  }
-  #badge,
-  #opening span,
-  #opening section {
-    background: #14171ce3;
-    padding: 6px;
-  }
   .pins button {
     padding: 0 8px;
     font-size: 11px;
@@ -411,13 +357,23 @@ article p,
     gap: 8px;
   }
 }
-main:not(.tour) :is(header, footer, .intro, #dots, .shade) {
-  visibility: hidden;
+body:not(.static) main:not(.tour) {
+  background: radial-gradient(
+    ellipse at 60% 60%,
+    #59433a,
+    #182638 65%,
+    #10131f
+  );
 }
-.static main header,
-.static main footer,
-.static main .intro {
-  visibility: visible;
+main:not(.tour) :is(#explore, #places, nav > button, nav label) {
+  display: none;
+}
+body:not(.static) main:not(.tour) #hint {
+  font-size: 0;
+}
+body:not(.static) main:not(.tour) #hint:before {
+  content: "Memuat ruang…";
+  font-size: 12px;
 }
 form,
 #commands {
@@ -501,5 +457,238 @@ dialog.console {
   }
   .console #terminal {
     padding: 6px 12px;
+  }
+}
+
+.inline {
+  display: inline;
+  padding: 0;
+  min-height: 0;
+  color: #eed29f;
+  text-decoration: underline;
+  font: inherit;
+  text-underline-offset: 3px;
+}
+#contacts a {
+  min-height: 50px;
+}
+#copy {
+  color: #e6c788;
+  font-size: 13px;
+}
+#about p:first-child {
+  color: white;
+  font-size: 1.08rem;
+}
+dialog.gallery:not(.console) {
+  width: min(980px, 95vw);
+  padding: 20px;
+}
+#portfolio:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: min(65dvh, 550px);
+  min-height: 0;
+}
+.console #portfolio:not([hidden]),
+.console #google:not([hidden]) {
+  height: calc(100% - 42px);
+}
+#slides {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+}
+#slides:active {
+  cursor: grabbing;
+}
+.track {
+  height: 100%;
+  display: flex;
+  transition: transform 0.46s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+#slides figure {
+  --accent: #ebc58b;
+  --glow: #594128;
+  margin: 0;
+  flex: 0 0 100%;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  background:
+    radial-gradient(ellipse at 96% 110%, var(--glow), transparent 72%),
+    linear-gradient(115deg, #091016, #19222b);
+}
+#slides figure:nth-child(2) {
+  --accent: #8fbdff;
+  --glow: #113e81;
+}
+#slides figure:nth-child(3) {
+  --accent: #ffabc3;
+  --glow: #6b2349;
+}
+#slides figcaption {
+  display: grid;
+  gap: clamp(7px, 4cqh, 20px);
+  max-width: 590px;
+  margin: auto;
+  padding-inline: 6cqw;
+}
+#slides figcaption span {
+  color: var(--accent);
+  font: 600 11px monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+#slides strong {
+  font: clamp(26px, min(6.2cqw, 16cqh), 62px)/1.05 Georgia;
+  color: #fff6e7;
+  letter-spacing: -0.035em;
+}
+#slides p {
+  margin: 0;
+  font:
+    clamp(14px, 1.8cqw, 17px)/1.5 Arial,
+    sans-serif;
+}
+#slides figure:has(a) {
+  grid-template-columns: minmax(0, 1fr) min(48cqw, 80cqh);
+  padding-right: 5cqw;
+}
+#slides a {
+  height: 100%;
+  display: block;
+  min-height: 0;
+  padding-block: 3cqh;
+  cursor: zoom-in;
+}
+#slides img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@container (max-aspect-ratio: 1/1) {
+  #slides figure:has(a) {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0;
+  }
+  #slides figure:has(a) figcaption {
+    padding-top: 12px;
+  }
+  #slides figure:has(a) :is(span, p) {
+    display: none;
+  }
+  #slides a {
+    padding: 12px;
+  }
+}
+@container (max-height: 214px) {
+  #slides p {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  #slides figure:has(a) p {
+    display: none;
+  }
+}
+@container (max-height: 154px) {
+  #slides p {
+    display: none;
+  }
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 46px;
+  background: #101922;
+  padding: 0 18px;
+}
+.pagination button {
+  min-width: 38px;
+  justify-content: center;
+  font-size: 22px;
+}
+.pagination #open-search {
+  font-size: 13px;
+  margin-left: auto;
+  color: #ead2a6;
+}
+#counter {
+  font: 14px monospace;
+}
+#google:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 14px;
+}
+#google form {
+  display: flex;
+  width: min(580px, 94%);
+  gap: 8px;
+  align-items: center;
+  background: white;
+  border-radius: 40px;
+  padding: 0 15px;
+  color: #192439;
+}
+#google input {
+  color: #1d2431;
+  font: 16px Arial;
+  min-height: 44px;
+  outline-offset: 1px;
+}
+#google form:focus-within {
+  box-shadow: 0 0 0 3px #dca85f;
+}
+#google button:hover {
+  color: #ad7825;
+}
+.console #google:before {
+  content: "Google";
+  font: bold clamp(28px, 5.8vw, 64px)/1.2 Arial;
+  letter-spacing: -0.055em;
+}
+@media (max-height: 500px) {
+  .console #google:before {
+    display: none;
+  }
+  dialog.gallery:not(.console) #portfolio {
+    height: 54dvh;
+  }
+}
+@media (max-width: 460px) {
+  .pagination {
+    padding: 0 8px;
+    gap: 9px;
+  }
+  #about {
+    font-size: 14px;
+  }
+  dialog:not(.console) {
+    padding: 24px 18px;
+  }
+}
+
+#slides:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -3px;
+}
+body:has(dialog[open]) header {
+  visibility: hidden;
+}
+@media (max-width: 400px) {
+  .links {
+    grid-template-columns: 1fr;
   }
 }
