@@ -4,21 +4,21 @@ export const projects = [
     category: "Galeri profil",
     description:
       "Pengunjung bisa mengenal aktor dan aktris Tiongkok lewat foto, nama dalam aksara Mandarin, dan profil singkat.",
-    image: null,
+    image: "./assets/portfolio/chinese-stars.jpg",
   },
   {
     name: "Datwon Betta",
     category: "Katalog produk",
     description:
       "Pembeli bisa melihat koleksi ikan cupang, membandingkan harga, dan menghubungi penjual lewat WhatsApp.",
-    image: null,
+    image: "./assets/portfolio/datwon-betta.jpg",
   },
   {
     name: "Katalog Drama Korea",
     category: "Direktori tontonan",
     description:
       "Penonton bisa menyaring drama berdasarkan platform dan genre, membaca sinopsis, lalu menyimpan pilihan ke daftar tontonan.",
-    image: null,
+    image: "./assets/portfolio/katalog-drama.jpg",
   },
 ];
 
