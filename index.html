@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Al Fikri — Portofolio Interaktif</title>
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="./assets/office.png" as="image" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.min.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <canvas aria-label="Kantor interaktif saat senja"></canvas>
+      <div class="shade"></div>
+      <header>
+        <svg class="logo" viewBox="0 0 66 36" aria-label="AF">
+          <path
+            fill="white"
+            stroke="none"
+            d="M0 35 21 1h9l8 34h-9l-5-23-8 14h8l2 9zm40 0L34 1h32l-5 8H44l1 6h13l-5 8h-7l2 12z"
+          />
+        </svg>
+        <nav>
+          <button data-id="0">Tentang Saya</button
+          ><button data-id="1">Portofolio</button
+          ><button data-id="2">Kontak</button>
+          <a href="./assets/CV.pdf" download data-icon="download">Unduh CV</a>
+        </nav>
+      </header>
+      <section class="intro">
+        <div class="eyebrow">Portofolio Interaktif</div>
+        <h1>Al Fikri<span>.</span></h1>
+        <p>Web Developer <i></i> Creative Coder</p>
+      </section>
+      <div class="pins">
+        <button data-id="0" data-icon="file">Tentang Saya</button>
+        <button data-id="1" data-icon="code">Portofolio</button>
+        <button data-id="2" data-icon="mail">Kontak</button>
+      </div>
+      <footer>
+        <div class="tools">
+          <button id="orbit" aria-pressed="false" data-icon="orbit">
+            Free Orbit
+          </button>
+          <button
+            id="reset"
+            aria-label="Reset Kamera"
+            title="Reset Kamera"
+            data-icon="reset"
+          ></button>
+        </div>
+        <div id="hint" data-icon="mouse"><span>Gulir untuk tur</span></div>
+        <button id="quality" data-icon="settings">
+          Grafis: <span>Ringan</span>
+        </button>
+      </footer>
+    </main>
+    <dialog aria-labelledby="title">
+      <button id="close" data-icon="close" aria-label="Tutup"></button>
+      <h2 id="title"></h2>
+      <article>
+        <p>
+          Saya Al Fikri, pengembang web yang mengeksplorasi interaksi 3D dan
+          desain antarmuka langsung di browser.
+        </p>
+        <h3>Pengalaman proyek</h3>
+        <strong>Portofolio kantor 3D</strong>
+        <p>
+          Ruang kerja virtual dengan tur kamera, navigasi sentuh, dan terminal
+          interaktif di GitHub Pages.
+        </p>
+        <h3>Keahlian</h3>
+        <p>HTML · CSS · JavaScript · Three.js · Git</p>
+        <a href="./assets/CV.pdf" download data-icon="download">Unduh CV</a>
+      </article>
+      <article id="terminal">
+        <div id="history" aria-live="polite"></div>
+        <form>
+          <label for="cmd">fikri:~$</label
+          ><input
+            id="cmd"
+            autocomplete="off"
+            spellcheck="false"
+            autocapitalize="off"
+            aria-label="Perintah terminal"
+          />
+        </form>
+        <div id="commands"></div>
+      </article>
+      <article id="contacts">
+        <a id="email"></a
+        ><button id="copy" data-icon="copy">Salin email</button>
+        <a href="https://github.com/alfikri0802">GitHub · @alfikri0802 ↗</a>
+        <a id="linkedin">LinkedIn · Belum tersedia</a>
+      </article>
+    </dialog>
+    <div id="loading">Memuat ruang kerja…</div>
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>
