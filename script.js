@@ -1,4 +1,4 @@
-import { createGallery } from "./gallery.js";
+import { createGallery, projects } from "./gallery.js";
 import { build } from "./room.js";
 const $ = (s) => document.querySelector(s);
 const pins = [...document.querySelectorAll(".pins button")];
@@ -47,7 +47,12 @@ const responses = new Map([
     "Pilih atau ketik perintah: tentang, proyek, kontak, tema [siang|golden_hour|malam], clear.",
   ],
   ["about", $("#about").textContent.trim().replace(/\s+/g, " ")],
-  ["projects", "Tiga website yang saya buat dan berhasil saya jual."],
+  [
+    "projects",
+    projects
+      .map(({ name, category }, i) => `${i + 1}. ${name} — ${category}`)
+      .join("\n"),
+  ],
   [
     "contact",
     [email, $("#whatsapp").href, "https://github.com/alfikri0802"].join("\n"),

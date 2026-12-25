@@ -1,8 +1,25 @@
-// Add the original screenshot paths here once they are supplied.
-const projects = [
-  { name: "Website 01", image: null },
-  { name: "Website 02", image: null },
-  { name: "Website 03", image: null },
+export const projects = [
+  {
+    name: "Chinese Stars",
+    category: "Galeri profil",
+    description:
+      "Pengunjung bisa mengenal aktor dan aktris Tiongkok lewat foto, nama dalam aksara Mandarin, dan profil singkat.",
+    image: null,
+  },
+  {
+    name: "Datwon Betta",
+    category: "Katalog produk",
+    description:
+      "Pembeli bisa melihat koleksi ikan cupang, membandingkan harga, dan menghubungi penjual lewat WhatsApp.",
+    image: null,
+  },
+  {
+    name: "Katalog Drama Korea",
+    category: "Direktori tontonan",
+    description:
+      "Penonton bisa menyaring drama berdasarkan platform dan genre, membaca sinopsis, lalu menyimpan pilihan ke daftar tontonan.",
+    image: null,
+  },
 ];
 
 export function createGallery(view, reduced) {
@@ -12,27 +29,33 @@ export function createGallery(view, reduced) {
   const track = document.createElement("div");
   track.className = "track";
   view.append(track);
-  const slides = projects.map(({ name, image }) => {
+  const slides = projects.map(({ name, category, description, image }) => {
     const slide = document.createElement("figure");
     slide.setAttribute("aria-label", name);
+    const caption = document.createElement("figcaption");
+    const label = document.createElement("span");
+    const title = document.createElement("strong");
+    const summary = document.createElement("p");
+    label.textContent = category;
+    title.textContent = name;
+    summary.textContent = description;
+    caption.append(label, title, summary);
+    slide.append(caption);
+
     if (image) {
       const link = document.createElement("a");
       link.href = image;
       link.target = "_blank";
       link.rel = "noopener";
+      link.setAttribute("aria-label", "Buka gambar penuh " + name);
       const preview = new Image();
       preview.loading = "lazy";
-      preview.src = image;
-      preview.alt = name;
+      preview.alt = "Tangkapan layar " + name;
       preview.draggable = false;
+      preview.onerror = () => link.remove();
+      preview.src = image;
       link.append(preview);
       slide.append(link);
-    } else {
-      const caption = document.createElement("figcaption");
-      const title = document.createElement("strong");
-      title.textContent = name;
-      caption.append(title, "Pratinjau menyusul");
-      slide.append(caption);
     }
     track.append(slide);
     return slide;
@@ -40,6 +63,17 @@ export function createGallery(view, reduced) {
   let current = 0;
   function select(index, animate = true) {
     current = Math.max(0, Math.min(index, slides.length - 1));
+    // Preserve keyboard navigation when the focused control becomes disabled.
+    const focused = document.activeElement;
+    if (
+      (current === 0 && focused === prev) ||
+      (current === slides.length - 1 && focused === next) ||
+      (view.contains(focused) &&
+        !slides[current].contains(focused) &&
+        focused !== view)
+    ) {
+      view.focus({ preventScroll: true });
+    }
     prev.disabled = current === 0;
     next.disabled = current === slides.length - 1;
     slides.forEach((s, i) => (s.inert = i !== current));
@@ -112,7 +146,7 @@ export function createGallery(view, reduced) {
     select(current);
   };
   view.onclick = (e) => {
-    if (dragged) e.preventDefault();
+    if (dragged && e.detail) e.preventDefault();
   };
   return {
     reset() {

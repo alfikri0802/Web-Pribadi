@@ -25,7 +25,7 @@ Setelah PR digabung, buka **Settings → Pages → Deploy from a branch**. Pilih
 ## Personalisasi lewat GitHub Web
 
 - Ubah teks profil, alamat email dan tautan WhatsApp di `index.html`. Terminal mengambil data kontak dari halaman itu.
-- Galeri di `gallery.js` memiliki tiga entri proyek. Isi `name` dan `image` dengan nama website dan jalur relatif ke berkas gambar. Nilai `null` menampilkan penanda sementara. Tampilan layar 3D dibuat di `displays.js`.
+- Galeri di `gallery.js` memiliki tiga entri proyek. Isi `image` dengan jalur relatif ke tangkapan layar. Jika nilainya `null`, galeri menampilkan nama, kategori dan deskripsi proyek. Pilih gambar untuk membukanya dalam ukuran penuh. Tampilan layar 3D dibuat di `displays.js`.
 - Tautan unduhan CV disembunyikan hingga dokumen final siap.
 
 ## Pemeriksaan
