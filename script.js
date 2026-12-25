@@ -1,3 +1,4 @@
+import { build } from "./room.js";
 const $ = (s) => document.querySelector(s);
 const pins = [...document.querySelectorAll(".pins button")];
 const icons = {
@@ -44,7 +45,10 @@ $("#copy").onclick = async () => {
 const log = $("#history"),
   input = $("#cmd");
 const responses = new Map([
-  ["help", "Pilih atau ketik perintah: help, about, projects, contact, clear."],
+  [
+    "help",
+    "Pilih atau ketik perintah: tentang, proyek, kontak, cv, tema [siang|golden_hour|malam], clear.",
+  ],
   ["about", $("article p").innerText.trim().replace(/\s+/g, " ")],
   [
     "projects",
@@ -59,6 +63,23 @@ const responses = new Map([
   ["clear", ""],
 ]);
 function run(command) {
+  command =
+    { tentang: "about", proyek: "projects", kontak: "contact" }[command] ||
+    command;
+  if (command.startsWith("tema ")) {
+    const id = command.slice(5);
+    if (["siang", "golden_hour", "malam"].includes(id)) {
+      $("#theme").value = id;
+      $("#theme").dispatchEvent(new Event("change"));
+      responses.set(command, "Suasana diubah.");
+    }
+  }
+  if (command === "cv") {
+    const link = $("article a[download]").cloneNode(true);
+    log.append(link);
+    link.click();
+    return;
+  }
   if (command === "clear") {
     log.replaceChildren();
     return;
@@ -90,455 +111,362 @@ $("form").onsubmit = (e) => {
   input.value = "";
 };
 const dialog = $("dialog");
-let move = () => {},
-  timer;
-function openPanel(id, zoom = false) {
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const menu = $("#areas"),
+  opening = $("#opening");
+let focus = () => {},
+  timer,
+  skip = reduced,
+  selected = -1;
+function toggle(show) {
+  menu.hidden = !show;
+  $("#menu").setAttribute("aria-expanded", show);
+}
+$("#menu").onclick = () => toggle(menu.hidden);
+function closeFocus() {
   clearTimeout(timer);
-  if (zoom) move(id + 1);
+  selected = -1;
+  focus(-1);
+}
+function panel(id, zoom = false) {
+  toggle(false);
+  clearTimeout(timer);
+  if (zoom) {
+    selected = id;
+    focus(id);
+  }
   timer = setTimeout(
     () => {
       $("#title").textContent = pins[id].textContent;
       document
         .querySelectorAll("article")
-        .forEach((a, i) => (a.hidden = i !== id));
-      if (id === 1) {
-        run("clear");
-        run("projects");
-        input.value = "";
-      }
+        .forEach((a, i) => (a.hidden = i !== [0, 3, 2, 1][id]));
+      dialog.classList.toggle("console", id === 3);
       dialog.showModal();
-      if (id === 1) input.focus();
+      if (id === 3) {
+        run("clear");
+        run("help");
+        input.value = "";
+        input.focus();
+      }
     },
-    zoom && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 740 : 0,
+    zoom && !reduced ? 840 : 0,
   );
 }
 document
   .querySelectorAll("[data-id]")
-  .forEach(
-    (b) => (b.onclick = () => openPanel(+b.dataset.id, pins.includes(b))),
-  );
+  .forEach((b) => (b.onclick = () => panel(+b.dataset.id, pins.includes(b))));
 $("#close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   const r = dialog.getBoundingClientRect();
   if (
-    e.target === dialog &&
-    (e.clientX < r.left ||
-      e.clientX > r.right ||
-      e.clientY < r.top ||
-      e.clientY > r.bottom)
+    e.clientX < r.left ||
+    e.clientX > r.right ||
+    e.clientY < r.top ||
+    e.clientY > r.bottom
   )
     dialog.close();
 };
-dialog.onclose = () => move(0);
-
-const finish = () => ($("#loading").hidden = true);
-setTimeout(finish, 2500);
+dialog.onclose = closeFocus;
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !dialog.open) {
+    toggle(false);
+    closeFocus();
+  }
+});
+pins.forEach((b) => (b.hidden = true));
+$("#skip").onclick = () => {
+  skip = true;
+  $("#skip").textContent = "Memuat…";
+};
+history.scrollRestoration = "manual";
+scrollTo(0, 0);
 try {
-  const T = await import("three").catch(
-    () => import("./assets/three/three.module.min.js"),
-  );
-  const texture = await new T.TextureLoader().loadAsync("./assets/office.png");
-  texture.colorSpace = T.SRGBColorSpace;
-  init(T, texture);
+  const [T, config] = await Promise.all([
+    import("three").catch(() => import("./assets/three/three.module.min.js")),
+    fetch("./ruangan.json").then((r) => r.json()),
+  ]);
+  const sky = await new T.TextureLoader().loadAsync("./assets/kota.png");
+  sky.colorSpace = T.SRGBColorSpace;
+  init(T, config, sky);
 } catch (error) {
   console.warn("Mode statis", error);
-  $("footer").hidden = true;
+  opening.hidden = true;
+  document.body.classList.add("static");
   $("canvas").hidden = true;
-} finally {
-  finish();
+  $("#hint").textContent = "Mode statis";
 }
-
-function init(T, map) {
+function init(T, config, sky) {
   const canvas = $("canvas"),
-    renderer = new T.WebGLRenderer({ canvas, alpha: true });
+    renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(45, 1, 0.1, 60);
-  const ray = new T.Raycaster(),
-    cursor = new T.Vector2();
-  // Camera projection in source pixels. Each vertex has an independent depth.
-  const W = 1672,
-    H = 941,
-    F = 1300;
-  function point(x, y, d) {
-    return new T.Vector3(((x - W / 2) * d) / F, ((H / 2 - y) * d) / F, 10 - d);
-  }
-  const objects = [[], [], []];
-  function surface(coords, d, id) {
-    const shape = coords.map(([x, y]) => new T.Vector2(x, y));
-    const geometry = new T.BufferGeometry().setFromPoints(
-      coords.map(([x, y, z = d]) => point(x, y, z)),
-    );
-
-    geometry.setIndex(T.ShapeUtils.triangulateShape(shape, []).flat());
-    const mesh = new T.Mesh(
-      geometry,
-      new T.ShaderMaterial({
-        side: T.DoubleSide,
-        uniforms: { photo: { value: map }, gain: { value: 1 } },
-        vertexShader: `
- varying vec3 projected;
- void main(){
- projected=vec3(position.xy*vec2(1300./1672.,1300./941.),10.-position.z);
- gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
- }`,
-        fragmentShader: `
- varying vec3 projected;
- uniform sampler2D photo;
- uniform float gain;
- void main(){
- gl_FragColor=vec4(texture2D(photo,projected.xy/projected.z+0.5).rgb*gain,1.);
- #include <colorspace_fragment>
- }`,
-      }),
-    );
-    mesh.userData.id = id;
-    objects[id]?.push(mesh);
-    scene.add(mesh);
-  }
-  function rect(x, y, r, b, d, id) {
-    surface(
-      [
-        [x, y],
-        [r, y],
-        [r, b],
-        [x, b],
-      ],
-      d,
-      id,
-    );
-  }
-  rect(0, 0, W, H, 15);
-  surface(
-    [
-      [0, 676, 12],
-      [W, 676, 12],
-      [W, H],
-      [0, H],
-    ],
-    5,
-  );
-  // Window frames, side table, leather folder
-  for (const x of [50, 504, 885, 1239]) rect(x, 0, x + 13, 675, 12);
-  surface(
-    [
-      [18, 535, 8],
-      [404, 572, 8],
-      [404, 663],
-      [146, 745],
-      [15, 732],
-    ],
-    6.8,
-    0,
-  );
-  surface(
-    [
-      [94, 588],
-      [232, 565],
-      [354, 577],
-      [313, 611],
-      [145, 634],
-    ],
-    6.65,
-    0,
-  );
-  surface(
-    [
-      [131, 736],
-      [227, 710],
-      [259, 636],
-      [353, 604],
-      [325, 732],
-      [360, 864],
-      [347, 864],
-      [310, 760],
-      [239, 789],
-      [249, 934],
-      [235, 934],
-      [213, 789],
-      [146, 789],
-      [120, 938],
-      [108, 938],
-    ],
-    6.4,
-    0,
-  );
-  // Walnut desk, monitor and stand
-  rect(425, 560, 1353, 649, 9.6, 1);
-  for (const x of [425, 1240]) rect(x, 564, x + 110, 747, 9.4, 1);
-  surface(
-    [
-      [409, 546],
-      [469, 517, 10],
-      [1290, 517, 10],
-      [1363, 546],
-      [1363, 565],
-      [409, 565],
-    ],
-    9.2,
-    1,
-  );
-  rect(639, 351, 1030, 487, 9, 1);
-  rect(823, 486, 846, 520, 9, 1);
-  // Ergonomic chair and wheel base
-  surface(
-    [
-      [1194, 530],
-      [1208, 476],
-      [1241, 448],
-      [1338, 436],
-      [1344, 455],
-      [1290, 565],
-      [1308, 668],
-      [1298, 702],
-      [1190, 739],
-      [1155, 739],
-      [1020, 680],
-      [1030, 657],
-      [1108, 643],
-      [1101, 610],
-      [1035, 598],
-      [1040, 583],
-      [1152, 584],
-      [1150, 607],
-      [1132, 611],
-      [1137, 633],
-      [1178, 630],
-    ],
-    7,
-    1,
-  );
-  surface(
-    [
-      [1160, 727],
-      [1191, 726],
-      [1185, 771],
-      [1326, 821],
-      [1326, 851],
-      [1307, 852],
-      [1294, 824],
-      [1182, 793],
-      [1184, 870],
-      [1154, 870],
-      [1158, 793],
-      [1064, 817],
-      [1054, 838],
-      [1032, 838],
-      [1040, 800],
-      [1157, 771],
-    ],
-    6.9,
-    1,
-  );
-  surface(
-    [
-      [1378, 0, 11],
-      [W, 0],
-      [W, 811],
-      [1378, 675, 11],
-    ],
-    8,
-    2,
-  );
-  for (const [a, b] of [
-    [211, 117],
-    [402, 395],
-    [517, 565],
-    [649, 746],
-  ])
-    surface(
-      [
-        [1383, a, 10.8],
-        [W, b],
-        [W, b + 10],
-        [1383, a + 9, 10.8],
-      ],
-      7.9,
-      2,
-    );
-
-  const anchors = [
-    point(232, 595, 6.65),
-    point(835, 422, 9),
-    point(1470, 494, 9.5),
-  ];
-  let stage = 0,
+    camera = new T.PerspectiveCamera(46, 1, 0.018, 120);
+  const model = build(T, scene, config, sky);
+  const V = (a) => new T.Vector3(...a);
+  const steps = config.waypoints;
+  const curve = (points) => new T.CatmullRomCurve3(points.map(V));
+  const [a, b, c, d] = steps.map((s) => s.camera);
+  // Midpoints keep the camera clear of the chairs and pass around the desk.
+  const path = curve([
+    a.position,
+    [-1.8, 1.7, 2.43],
+    b.position,
+    [-0.14, 1.62, 1.65],
+    c.position,
+    d.curveVia,
+    d.position,
+  ]);
+  const aim = curve([
+    a.target,
+    [-1, 1.15, -1.6],
+    b.target,
+    [-0.6, 1.14, -1.56],
+    c.target,
+    [1.8, 1, -1.15],
+    d.target,
+  ]);
+  const dots = [];
+  let progress = 0,
+    destination = 0,
     free = false,
     high = false,
-    frame = 0;
-  const state = { x: 0, y: 0, zoom: 1, yaw: 0, pitch: 0 },
-    goal = { ...state };
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let previous = performance.now();
-  function draw(now) {
-    const factor = 1 - Math.exp(-now - previous / 120);
-    previous = now;
-    frame = 0;
-    let moving = false;
-    for (const k in state) {
-      const delta = goal[k] - state[k];
-      if (reduced.matches || Math.abs(delta) < 0.0001) state[k] = goal[k];
-      else {
-        state[k] += delta * factor;
-        moving = true;
-      }
-    }
-    const { x, y, zoom, yaw, pitch } = state;
-    camera.position.setFromSphericalCoords(10, Math.PI / 2 - pitch, yaw);
-    camera.lookAt(0, 0, 0);
-    const width =
-      Math.max(innerWidth, Math.min((innerHeight * W) / H, innerWidth * 1.12)) *
-      zoom;
-    const height = (width * H) / W;
-    camera.fov = (2 * Math.atan(H / 2 / F) * 180) / Math.PI;
-    camera.setViewOffset(
-      width,
-      height,
-      (width - innerWidth) / 2 + x * width,
-      (height - innerHeight) / 2 + y * height,
-      innerWidth,
-      innerHeight,
-    );
-    renderer.render(scene, camera);
-    anchors.forEach((anchor, i) => {
-      const p = anchor.clone().project(camera);
-      const b = pins[i],
-        margin = innerWidth < 700 ? 55 : 80;
-      b.style.left =
-        Math.max(
-          margin,
-          Math.min(innerWidth - margin, ((1 + p.x) * innerWidth) / 2),
-        ) + "px";
-      b.style.top = (1 - p.y) * 50 + "%";
-      b.hidden = stage !== 0 && stage !== i + 1;
-    });
-    if (moving) frame = requestAnimationFrame(draw);
-  }
-  function schedule() {
-    if (!frame) {
-      previous = performance.now();
-      frame = requestAnimationFrame(draw);
-    }
-  }
-  function size() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 1.5 : 1));
-    renderer.setSize(innerWidth, innerHeight);
-    schedule();
-  }
-  addEventListener("resize", size);
-  size();
-  function setOrbit(value) {
+    yaw = 0,
+    pitch = 0,
+    frame = 0,
+    last,
+    started,
+    blend = 0,
+    detail = 0;
+  const clamp = T.MathUtils.clamp,
+    smooth = (v, min, max) => T.MathUtils.smoothstep(v, min, max);
+  function orbit(value) {
     free = value;
+    document.body.classList.toggle("orbit", free);
     $("#orbit").setAttribute("aria-pressed", free);
-    $("#hint span").textContent = free
-      ? "Seret untuk memutar"
-      : matchMedia("(pointer:coarse)").matches
-        ? "Usap untuk tur"
-        : "Gulir untuk tur";
+    $("#hint").textContent = free ? "Seret untuk memutar" : "Gulir untuk tur ↓";
+    if (!free) yaw = pitch = 0;
+    request();
   }
-  setOrbit(false);
-  move = (n) => {
-    clearTimeout(timer);
-    stage = Math.max(0, Math.min(3, n));
-    setOrbit(false);
-    $("main").classList.toggle("focus", !!stage);
-    const [x, y, zoom] = [
-      [0, 0, 1],
-      [-0.25, 0.105, 1.92],
-      [0, -0.05, 2.4],
-      [0.27, 0.015, 2.2],
-    ][stage];
-    Object.assign(goal, {
-      x,
-      y,
-      zoom,
-      yaw: [0, -0.012, 0, 0.012][stage],
-      pitch: stage === 1 ? 0.012 : 0,
-    });
-    schedule();
-  };
-  $("#reset").onclick = () => move(0);
-  $("#orbit").onclick = () => {
-    if (free) {
-      move(0);
-      return;
+  function go(i) {
+    toggle(false);
+    orbit(false);
+    closeFocus();
+    scrollTo(
+      0,
+      (document.documentElement.scrollHeight - innerHeight) *
+        steps[i].scrollProgress,
+    );
+  }
+  steps.forEach((s, i) => {
+    for (const area of ["#places", "#dots"]) {
+      const button = document.createElement("button");
+      button.setAttribute("aria-label", s.menuLabel);
+      if (area === "#places") button.textContent = s.id + "   " + s.menuLabel;
+      else dots.push(button);
+      button.onclick = () => go(i);
+      $(area).append(button);
     }
-    move(0);
-    setOrbit(true);
-    goal.zoom = 1.17;
+  });
+  $("#reset").onclick = () => go(0);
+  $("#explore").onclick = () => go(1);
+  $("#orbit").onclick = () => {
+    toggle(false);
+    orbit(!free);
+  };
+  $("#theme").onchange = (e) => {
+    model.theme(e.target.value);
+    renderer.shadowMap.needsUpdate = true;
+    request();
   };
   $("#quality").onclick = () => {
     high = !high;
+    renderer.shadowMap.enabled = high;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     $("#quality span").textContent = high ? "Tinggi" : "Ringan";
-    map.anisotropy = high
-      ? Math.min(4, renderer.capabilities.getMaxAnisotropy())
-      : 1;
-    map.needsUpdate = true;
     size();
   };
-  let last = -Infinity,
-    down,
-    active;
-  function tour(delta) {
-    if (free || performance.now() - last < 650 || Math.abs(delta) < 3) return;
-    last = performance.now();
-    move(stage + Math.sign(delta));
-  }
-  $("main").onwheel = (e) => tour(e.deltaY);
-  function pick(e) {
-    cursor.set(
-      (e.clientX / innerWidth) * 2 - 1,
-      1 - (e.clientY / innerHeight) * 2,
+  function onScroll() {
+    destination = clamp(
+      scrollY / (document.documentElement.scrollHeight - innerHeight),
+      0,
+      1,
     );
-    ray.setFromCamera(cursor, camera);
-    return ray.intersectObjects(scene.children, false)[0]?.object.userData.id;
+    if (selected >= 0 && !dialog.open) closeFocus();
+    request();
   }
-  function highlight(id) {
-    if (active === id) return;
-    active = id;
-    canvas.style.cursor = id != null ? "pointer" : free ? "grab" : "default";
-    objects.forEach((group, i) => {
-      pins[i].classList.toggle("active", i === id);
-      group.forEach(
-        (mesh) => (mesh.material.uniforms.gain.value = i === id ? 1.42 : 1),
-      );
+  addEventListener("scroll", onScroll);
+  addEventListener("resize", size);
+  function size() {
+    camera.aspect = innerWidth / innerHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 1.5 : 1));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.getDrawingBufferSize(model.resolution.value);
+    onScroll();
+  }
+  focus = (id) => {
+    if (id >= 0) {
+      detail = id;
+      if (free) orbit(false);
+    }
+    request();
+  };
+  function request() {
+    if (!frame) {
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
+    }
+  }
+  function draw(now) {
+    frame = 0;
+    started ??= now;
+    const t = skip ? 9 : (now - started) / 1000;
+    const intro = t < 6.6;
+    const alpha = reduced ? 1 : 1 - Math.exp(-Math.max(0, now - last) / 155);
+    last = now;
+    const damp = (a, b) =>
+      Math.abs(a - b) < 0.0003 ? b : T.MathUtils.lerp(a, b, alpha);
+    progress = damp(progress, destination);
+    blend = damp(blend, selected < 0 ? 0 : 1);
+    const i = progress < 0.33 ? 0 : progress < 0.68 ? 1 : 2;
+    const u =
+      (i +
+        (progress - steps[i].scrollProgress) /
+          (steps[i + 1].scrollProgress - steps[i].scrollProgress)) /
+      3;
+    const index = Math.round(u * 3);
+    const mobile = innerWidth < innerHeight;
+    const eye = path.getPoint(u),
+      target = aim.getPoint(u);
+    if (mobile) target.x -= 0.33 * Math.max(0, 1 - Math.abs(u * 3 - 2));
+    let fov =
+      T.MathUtils.lerp(
+        steps[i].camera.fov,
+        steps[i + 1].camera.fov,
+        u * 3 - i,
+      ) + (mobile ? 26 : 6);
+    if (free) {
+      // Rotate around a point just ahead of the viewer, inside the walls.
+      const pivot = eye.clone().lerp(target, 0.155);
+      const offset = eye.clone().sub(pivot);
+      const spherical = new T.Spherical().setFromVector3(offset);
+      spherical.theta += yaw;
+      spherical.phi = clamp(spherical.phi + pitch, 0.5, 2.6);
+      eye.copy(pivot).add(offset.setFromSpherical(spherical));
+      target.copy(pivot);
+    }
+    if (blend) {
+      const screen = model.screen;
+      const distance = Math.max(0.47, 0.605 / camera.aspect);
+      const poses = [
+        [-1.35, 1.26, 1.44],
+        [1.05, 1.24, 0.02],
+        [4.13, 1.56, -1.48],
+        [
+          screen.x - Math.sin(0.22) * distance,
+          screen.y,
+          screen.z + Math.cos(0.22) * distance,
+        ],
+      ];
+      eye.lerp(V(poses[detail]), blend);
+      target.lerp(model.anchors[detail], blend);
+      fov = T.MathUtils.lerp(fov, detail === 3 ? 36 : 41, blend);
+    }
+    model.room.scale.y = 0.005 + 0.995 * smooth(t, 1.25, 3.1);
+    model.sweep.value = -0.05 + 1.5 * smooth(t, 3.12, 4.65);
+    model.roof.visible = t >= 6.32;
+    model.south.visible = t >= 6.32;
+    model.city.visible = t >= 5.96;
+    opening.hidden = !intro;
+    if (intro) {
+      const reveal = smooth(t, 0.95, 1.65),
+        fly = smooth(t, 4.75, 6.6);
+      opening.style.backgroundColor = "rgba(20,23,28," + (1 - reveal) + ")";
+      $("#opening img").style.opacity = 1 - reveal;
+      $("#badge").textContent =
+        ["01 DENAH", "02 BANGUN", "03 WARNA", "04 MASUK"][
+          t < 1.2 ? 0 : t < 3.12 ? 1 : t < 4.75 ? 2 : 3
+        ] + " · Ruang Kerja LT. 28";
+      $("#progress").style.transform = "scaleX(" + t / 6.6 + ")";
+      const angle = smooth(t, 1.16, 3.18);
+      const start = V([
+        0.01 + 6 * angle,
+        13 - 5 * angle,
+        0.03 + 10 * angle,
+      ]).multiplyScalar(Math.max(1, 0.96 / camera.aspect));
+      eye.lerp(start, 1 - fly);
+      target.lerp(V([0, 0.55, 0]), 1 - fly);
+      fov = T.MathUtils.lerp(48, fov, fly);
+    }
+    camera.position.copy(eye);
+    camera.lookAt(target);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    $("main").classList.toggle("tour", !intro);
+    $(".intro").style.opacity = 1 - smooth(progress, 0, 0.115);
+    $(".intro").hidden = free || progress >= 0.115;
+    $("#step").textContent = steps[index].code;
+    dots.forEach((dot, j) => dot.classList.toggle("on", index === j));
+    pins.forEach((pin, j) => {
+      const pos = model.anchors[j].clone().project(camera);
+      pin.hidden =
+        intro ||
+        free ||
+        blend > 0 ||
+        Math.abs(u * 3 - [1, 2, 3, 2][j]) > 0.31 ||
+        pos.z > 1;
+      if (pin.hidden) return;
+      const x = ((1 + pos.x) * innerWidth) / 2;
+      pin.style.left = clamp(x, 65, innerWidth - 65) + "px";
+      pin.style.top =
+        clamp(((1 - pos.y) * innerHeight) / 2, 130, innerHeight - 80) + "px";
     });
-    schedule();
+    if (intro || progress !== destination || blend !== (selected < 0 ? 0 : 1))
+      frame = requestAnimationFrame(draw);
   }
-  pins.forEach((b, i) => {
-    b.onpointerenter = () => highlight(i);
-    b.onpointerleave = () => highlight();
-  });
+  const ray = new T.Raycaster();
+  function pick(e) {
+    ray.setFromCamera(
+      new T.Vector2(
+        (e.clientX / innerWidth) * 2 - 1,
+        1 - (e.clientY / innerHeight) * 2,
+      ),
+      camera,
+    );
+    const hit = ray.intersectObjects(model.pickable, false)[0];
+    if (!hit) return -1;
+    return hit.object.userData.ids[hit.instanceId ?? 0];
+  }
+  let down;
   canvas.onpointerdown = (e) => {
+    if (!menu.hidden) {
+      toggle(false);
+      return;
+    }
+    down = { x: e.clientX, y: e.clientY, yaw, pitch };
     canvas.setPointerCapture(e.pointerId);
-    down = { ...goal, x: e.clientX, y: e.clientY };
   };
   canvas.onpointermove = (e) => {
-    if (!down) return highlight(pick(e));
-    if (free) {
-      goal.yaw = T.MathUtils.clamp(
-        down.yaw + (down.x - e.clientX) * 0.00025,
-        -0.09,
-        0.09,
-      );
-      goal.pitch = T.MathUtils.clamp(
-        down.pitch + (e.clientY - down.y) * 0.00025,
-        -0.065,
-        0.065,
-      );
-      schedule();
+    if (free && down) {
+      yaw = down.yaw + (down.x - e.clientX) * 0.005;
+      pitch = down.pitch + (down.y - e.clientY) * 0.005;
+      request();
+    } else if (!down) {
+      const id = pick(e);
+      canvas.style.cursor = id >= 0 ? "pointer" : free ? "grab" : "";
+      pins.forEach((b, i) => b.classList.toggle("active", id === i));
     }
   };
+  canvas.onpointercancel = () => (down = null);
   canvas.onpointerup = (e) => {
     if (!down) return;
-    const dx = e.clientX - down.x,
-      dy = e.clientY - down.y;
+    const dist = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
-    if (Math.hypot(dx, dy) < 9) {
+    if (dist < 7) {
       const id = pick(e);
-      if (id != null) openPanel(id, true);
-    } else if (Math.abs(dy) > 28) tour(-dy);
-    highlight();
+      if (id >= 0) panel(id, true);
+    }
   };
-  canvas.onpointercancel = () => (down = null);
-  canvas.onpointerleave = () => highlight();
+  size();
 }

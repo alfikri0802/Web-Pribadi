@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Al Fikri — Portofolio Interaktif</title>
     <link rel="icon" href="data:," />
-    <link rel="preload" href="./assets/office.png" as="image" crossorigin />
+    <link rel="preload" href="./denah.png" as="image" />
     <link rel="stylesheet" href="./style.css" />
     <script type="importmap">
       {
@@ -17,7 +17,7 @@
   </head>
   <body>
     <main>
-      <canvas aria-label="Kantor interaktif saat senja"></canvas>
+      <canvas aria-label="Kantor interaktif LT. 28"></canvas>
       <div class="shade"></div>
       <header>
         <svg class="logo" viewBox="0 0 66 36" aria-label="AF">
@@ -27,42 +27,64 @@
             d="M0 35 21 1h9l8 34h-9l-5-23-8 14h8l2 9zm40 0L34 1h32l-5 8H44l1 6h13l-5 8h-7l2 12z"
           />
         </svg>
-        <nav>
-          <button data-id="0">Tentang Saya</button
-          ><button data-id="1">Portofolio</button
-          ><button data-id="2">Kontak</button>
-          <a href="./assets/CV.pdf" download data-icon="download">Unduh CV</a>
+        <small>LT. 28 · RUANG KERJA</small>
+        <button id="menu" aria-expanded="false" aria-controls="areas">
+          Lihat area ☰
+        </button>
+        <nav id="areas" hidden>
+          <div id="places"></div>
+          <div class="links">
+            <button data-id="0">Tentang Saya</button
+            ><button data-id="1">Portofolio</button
+            ><button data-id="2">Kontak</button>
+            <a href="./assets/CV.pdf" download data-icon="download">Unduh CV</a>
+          </div>
+          <label
+            >Suasana
+            <select id="theme">
+              <option value="siang">Siang</option>
+              <option value="golden_hour">Golden Hour</option>
+              <option value="malam" selected>Malam Kota</option>
+            </select></label
+          >
+          <button id="orbit" aria-pressed="false" data-icon="orbit">
+            Mode Orbit Bebas
+          </button>
+          <button id="reset" data-icon="reset">Reset Kamera</button>
+          <button id="quality" data-icon="settings">
+            Grafis: <span>Ringan</span>
+          </button>
         </nav>
       </header>
       <section class="intro">
-        <div class="eyebrow">Portofolio Interaktif</div>
         <h1>Al Fikri<span>.</span></h1>
-        <p>Web Developer <i></i> Creative Coder</p>
+        <p>Web Developer &nbsp;·&nbsp; Creative Coder</p>
+        <button id="explore">Jelajahi ruang ↓</button>
       </section>
       <div class="pins">
-        <button data-id="0" data-icon="file">Tentang Saya</button>
-        <button data-id="1" data-icon="code">Portofolio</button>
-        <button data-id="2" data-icon="mail">Kontak</button>
+        <button data-id="0">Tentang Saya</button>
+        <button data-id="1">Portofolio</button>
+        <button data-id="2">Kontak</button>
+        <button data-id="3">Terminal Laptop</button>
       </div>
+      <div id="dots"></div>
       <footer>
-        <div class="tools">
-          <button id="orbit" aria-pressed="false" data-icon="orbit">
-            Free Orbit
-          </button>
-          <button
-            id="reset"
-            aria-label="Reset Kamera"
-            title="Reset Kamera"
-            data-icon="reset"
-          ></button>
-        </div>
-        <div id="hint" data-icon="mouse"><span>Gulir untuk tur</span></div>
-        <button id="quality" data-icon="settings">
-          Grafis: <span>Ringan</span>
-        </button>
+        <span id="step">01 — PINTU KACA</span
+        ><span id="hint">Gulir untuk tur ↓</span>
       </footer>
     </main>
+    <div id="opening">
+      <img src="./denah.png" alt="Denah dan jalur ruang kerja" />
+      <div id="badge">01 DENAH · Ruang Kerja LT. 28</div>
+      <span>A-28</span>
+      <section>
+        DENAH LT. 28 · 1:50
+        <div id="progress"></div>
+      </section>
+      <button id="skip">Lewati →</button>
+    </div>
     <dialog aria-labelledby="title">
+      <small>AF &nbsp; / &nbsp; LT. 28</small>
       <button id="close" data-icon="close" aria-label="Tutup"></button>
       <h2 id="title"></h2>
       <article>
@@ -100,8 +122,18 @@
         <a href="https://github.com/alfikri0802">GitHub · @alfikri0802 ↗</a>
         <a id="linkedin">LinkedIn · Belum tersedia</a>
       </article>
+      <article>
+        <h3>01 / WebGL</h3>
+        <strong>Portofolio kantor 3D</strong>
+        <p>
+          Tur interaktif ruang kerja dengan HTML, CSS, Vanilla JavaScript, dan
+          Three.js.
+        </p>
+        <a href="https://github.com/alfikri0802/Web-Pribadi"
+          >Lihat proyek di GitHub ↗</a
+        >
+      </article>
     </dialog>
-    <div id="loading">Memuat ruang kerja…</div>
     <script type="module" src="./script.js"></script>
   </body>
 </html>
