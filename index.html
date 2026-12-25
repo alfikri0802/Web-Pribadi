@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Al Fikri — Portofolio Interaktif</title>
     <link rel="icon" href="data:," />
-    <link rel="preload" href="./denah.png" as="image" />
+    <link rel="preload" href="./assets/kota.png" as="image" crossorigin />
     <link rel="stylesheet" href="./style.css" />
     <script type="importmap">
       {
@@ -37,7 +37,7 @@
             <button data-id="0">Tentang Saya</button
             ><button data-id="1">Portofolio</button
             ><button data-id="2">Kontak</button>
-            <a href="./assets/CV.pdf" download data-icon="download">Unduh CV</a>
+            <button id="find">Cari di Google</button>
           </div>
           <label
             >Suasana
@@ -73,34 +73,34 @@
         ><span id="hint">Gulir untuk tur ↓</span>
       </footer>
     </main>
-    <div id="opening">
-      <img src="./denah.png" alt="Denah dan jalur ruang kerja" />
-      <div id="badge">01 DENAH · Ruang Kerja LT. 28</div>
-      <span>A-28</span>
-      <section>
-        DENAH LT. 28 · 1:50
-        <div id="progress"></div>
-      </section>
-      <button id="skip">Lewati →</button>
-    </div>
     <dialog aria-labelledby="title">
-      <small>AF &nbsp; / &nbsp; LT. 28</small>
       <button id="close" data-icon="close" aria-label="Tutup"></button>
       <h2 id="title"></h2>
-      <article>
+      <article id="about">
+        <p><strong>Halo, selamat datang. Saya Al Fikri.</strong></p>
         <p>
-          Saya Al Fikri, pengembang web yang mengeksplorasi interaksi 3D dan
-          desain antarmuka langsung di browser.
+          Terima kasih sudah mampir ke ruang kecil ini. Blog ini adalah tempat
+          saya berbagi cerita, catatan perjalanan, dan berbagai hal yang saya
+          pelajari sehari-hari.
+        </p>
+        <p>
+          Saya senang menikmati proses, mengamati hal-hal kecil, dan menuangkan
+          pikiran ke dalam tulisan sederhana. Silakan jelajahi dengan santai,
+          dan jangan ragu untuk menyapa melalui bagian
+          <button class="inline" data-id="2"><strong>Kontak</strong></button>.
         </p>
         <h3>Pengalaman proyek</h3>
-        <strong>Portofolio kantor 3D</strong>
         <p>
-          Ruang kerja virtual dengan tur kamera, navigasi sentuh, dan terminal
-          interaktif di GitHub Pages.
+          Saya sudah membuat dan menjual tiga website. Masing-masing punya
+          cerita sendiri. Ketiganya bisa kamu lihat di
+          <button class="inline" data-id="1">Portofolio</button>.
         </p>
         <h3>Keahlian</h3>
-        <p>HTML · CSS · JavaScript · Three.js · Git</p>
-        <a href="./assets/CV.pdf" download data-icon="download">Unduh CV</a>
+        <p>
+          Sejujurnya, saya sering merasa belum punya keahlian khusus. Tapi saya
+          selalu giat belajar, terutama lewat hal-hal yang saya kerjakan dan
+          saya sukai.
+        </p>
       </article>
       <article id="terminal">
         <div id="history" aria-live="polite"></div>
@@ -117,21 +117,54 @@
         <div id="commands"></div>
       </article>
       <article id="contacts">
-        <a id="email"></a
-        ><button id="copy" data-icon="copy">Salin email</button>
-        <a href="https://github.com/alfikri0802">GitHub · @alfikri0802 ↗</a>
-        <a id="linkedin">LinkedIn · Belum tersedia</a>
-      </article>
-      <article>
-        <h3>01 / WebGL</h3>
-        <strong>Portofolio kantor 3D</strong>
-        <p>
-          Tur interaktif ruang kerja dengan HTML, CSS, Vanilla JavaScript, dan
-          Three.js.
-        </p>
-        <a href="https://github.com/alfikri0802/Web-Pribadi"
-          >Lihat proyek di GitHub ↗</a
+        <a id="email" href="mailto:alfikri081002@gmail.com" data-icon="mail"
+          >alfikri081002@gmail.com</a
         >
+        <button id="copy" data-icon="copy" aria-live="polite">
+          Salin email
+        </button>
+        <a href="https://github.com/alfikri0802">GitHub · @alfikri0802 ↗</a>
+        <a
+          id="whatsapp"
+          href="https://wa.me/6283870320971"
+          target="_blank"
+          rel="noopener noreferrer"
+          >WhatsApp · 083870320971 ↗</a
+        >
+      </article>
+      <article id="portfolio">
+        <div
+          id="slides"
+          tabindex="0"
+          aria-label="Galeri website"
+          aria-roledescription="karusel"
+        ></div>
+        <div class="pagination">
+          <button id="previous" aria-label="Website sebelumnya">←</button>
+          <span id="counter" aria-live="polite"></span>
+          <button id="next" aria-label="Website berikutnya">→</button>
+          <button id="open-search">Cari di Google</button>
+        </div>
+      </article>
+      <article id="google">
+        <form
+          action="https://www.google.com/search"
+          method="get"
+          target="_blank"
+          rel="noopener noreferrer"
+          role="search"
+        >
+          <input
+            name="q"
+            type="search"
+            placeholder="Telusuri di Google"
+            aria-label="Pencarian Google"
+            required
+            pattern=".*\S.*"
+          />
+          <button type="submit">Cari ↗</button>
+        </form>
+        <button id="open-gallery">Lihat Portofolio →</button>
       </article>
     </dialog>
     <script type="module" src="./script.js"></script>

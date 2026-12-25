@@ -1,8 +1,8 @@
+import { createGallery } from "./gallery.js";
 import { build } from "./room.js";
 const $ = (s) => document.querySelector(s);
 const pins = [...document.querySelectorAll(".pins button")];
 const icons = {
-  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
   file: "M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5",
   code: "M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18",
   mail: "M2 5h20v14H2zM2 6l10 7 10-7",
@@ -24,21 +24,18 @@ document
     ),
   );
 
-const email = "",
-  linkedin = "";
-$("#email").textContent = email || "Email · Belum tersedia";
-if (email) $("#email").href = "mailto:" + email;
-if (linkedin) {
-  $("#linkedin").href = linkedin;
-  $("#linkedin").textContent = "LinkedIn ↗";
-}
-$("#copy").disabled = !email;
+const email = $("#email").textContent.trim();
 $("#copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(email);
     $("#copy").textContent = "Tersalin ✓";
   } catch {
-    $("#copy").textContent = "Salin alamat secara manual";
+    const range = document.createRange();
+    range.selectNodeContents($("#email"));
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    $("#copy").textContent = "Salin alamat yang dipilih";
   }
 };
 
@@ -47,18 +44,13 @@ const log = $("#history"),
 const responses = new Map([
   [
     "help",
-    "Pilih atau ketik perintah: tentang, proyek, kontak, cv, tema [siang|golden_hour|malam], clear.",
+    "Pilih atau ketik perintah: tentang, proyek, kontak, tema [siang|golden_hour|malam], clear.",
   ],
-  ["about", $("article p").innerText.trim().replace(/\s+/g, " ")],
-  [
-    "projects",
-    "01 / Portofolio kantor 3D\nHTML · CSS · Vanilla JS · Three.js\n",
-  ],
+  ["about", $("#about").textContent.trim().replace(/\s+/g, " ")],
+  ["projects", "Tiga website yang saya buat dan berhasil saya jual."],
   [
     "contact",
-    [email, linkedin, "https://github.com/alfikri0802"]
-      .filter(Boolean)
-      .join("\n"),
+    [email, $("#whatsapp").href, "https://github.com/alfikri0802"].join("\n"),
   ],
   ["clear", ""],
 ]);
@@ -74,12 +66,6 @@ function run(command) {
       responses.set(command, "Suasana diubah.");
     }
   }
-  if (command === "cv") {
-    const link = $("article a[download]").cloneNode(true);
-    log.append(link);
-    link.click();
-    return;
-  }
   if (command === "clear") {
     log.replaceChildren();
     return;
@@ -91,9 +77,9 @@ function run(command) {
       (responses.get(command) ?? "Perintah tidak dikenal. Ketik help."),
   );
   if (command === "projects") {
-    const a = document.createElement("a");
-    a.href = "https://github.com/alfikri0802/Web-Pribadi";
-    a.textContent = "Lihat kode di GitHub ↗";
+    const a = document.createElement("button");
+    a.textContent = "Buka galeri →";
+    a.onclick = () => panel(1);
     log.append(a);
   }
   log.append("\n");
@@ -105,18 +91,16 @@ for (const name of responses.keys()) {
   b.onclick = () => run(name);
   $("#commands").append(b);
 }
-$("form").onsubmit = (e) => {
+$("#terminal form").onsubmit = (e) => {
   e.preventDefault();
   run(input.value.trim().toLowerCase());
   input.value = "";
 };
 const dialog = $("dialog");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const menu = $("#areas"),
-  opening = $("#opening");
+const menu = $("#areas");
 let focus = () => {},
   pending,
-  skip = reduced,
   selected = -1;
 function toggle(show) {
   menu.hidden = !show;
@@ -128,34 +112,52 @@ function closeFocus() {
   selected = -1;
   focus(-1);
 }
+// Search and portfolio share the monitor. Contacts have two viewpoints.
 function panel(objectId, zoom = false) {
   toggle(false);
-  // The shelf and the corner window share contact content, with distinct views.
-  const id = objectId === 4 ? 2 : objectId;
-  const terminal = id === 3 || (zoom && id === 1);
+  const search = objectId === 5;
+  const id = search ? 1 : objectId === 4 ? 2 : objectId;
+  const article = search
+    ? "google"
+    : ["about", "portfolio", "contacts", "terminal"][id];
   function show() {
-    $("#title").textContent = pins[id].textContent;
+    $("#title").textContent = search ? "Google" : pins[id].textContent;
     document
       .querySelectorAll("article")
-      .forEach((a, i) => (a.hidden = i !== (terminal ? 1 : [0, 3, 2][id])));
-    dialog.classList.toggle("console", terminal);
-    dialog.showModal();
-    if (terminal) {
+      .forEach((a) => (a.hidden = a.id !== article));
+    dialog.classList.toggle("console", zoom && (id === 1 || id === 3));
+    dialog.classList.toggle("gallery", article === "portfolio");
+
+    if (!dialog.open) dialog.showModal();
+    if (article === "portfolio") {
+      gallery.reset();
+      $("#slides").focus({ preventScroll: true });
+    } else if (search) $("#google input").focus({ preventScroll: true });
+    else if (id === 3) {
       run("clear");
-      run(id === 1 ? "projects" : "help");
+      run("help");
       input.value = "";
       input.focus({ preventScroll: true });
-    }
+    } else $("#close").focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   }
   if (zoom && !document.body.classList.contains("static")) {
-    selected = objectId;
+    selected = search ? 1 : objectId;
+    if (dialog.open) {
+      show();
+      return;
+    }
     pending = show;
-    focus(objectId);
+    focus(selected);
   } else {
     closeFocus();
     show();
   }
 }
+const gallery = createGallery($("#slides"), reduced);
+$("#find").onclick = () => panel(5);
+$("#open-search").onclick = () => panel(5, selected === 1);
+$("#open-gallery").onclick = () => panel(1, selected === 1);
 document
   .querySelectorAll("[data-id]")
   .forEach((b) => (b.onclick = () => panel(+b.dataset.id, pins.includes(b))));
@@ -178,10 +180,6 @@ addEventListener("keydown", (e) => {
   }
 });
 pins.forEach((b) => (b.hidden = true));
-$("#skip").onclick = () => {
-  skip = true;
-  $("#skip").textContent = "Memuat…";
-};
 history.scrollRestoration = "manual";
 scrollTo(0, 0);
 try {
@@ -194,7 +192,7 @@ try {
   init(T, config, sky);
 } catch (error) {
   console.warn("Mode statis", error);
-  opening.hidden = true;
+
   document.body.classList.add("static");
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
@@ -249,7 +247,6 @@ function init(T, config, sky) {
     orbitY = 0,
     frame = 0,
     last,
-    started,
     blend = 0,
     detail = 0;
   const clamp = T.MathUtils.clamp,
@@ -326,14 +323,13 @@ function init(T, config, sky) {
     );
     if (renderer.getPixelRatio() !== ratio) {
       renderer.setPixelRatio(ratio);
-      renderer.getDrawingBufferSize(model.resolution.value);
     }
   }
   function size() {
     camera.aspect = innerWidth / innerHeight;
     drawingSize(false);
     renderer.setSize(innerWidth, innerHeight);
-    renderer.getDrawingBufferSize(model.resolution.value);
+
     onScroll();
   }
   focus = (id) => {
@@ -351,9 +347,6 @@ function init(T, config, sky) {
   }
   function draw(now) {
     frame = 0;
-    started ??= now;
-    const t = skip ? 9 : (now - started) / 1000;
-    const intro = t < 6.6;
     const alpha = reduced ? 1 : 1 - Math.exp(-Math.max(0, now - last) / 155);
     if (now - last > 36) slowFrames = Math.min(3, slowFrames + 1);
     last = now;
@@ -419,38 +412,11 @@ function init(T, config, sky) {
       target.lerp(anchor, blend);
       fov = T.MathUtils.lerp(fov, screen ? 36 : 41, blend);
     }
-    model.room.scale.y = 0.005 + 0.995 * smooth(t, 1.25, 3.1);
-    model.sweep.value = -0.05 + 1.5 * smooth(t, 3.12, 4.65);
-    model.roof.visible = t >= 6.32;
-    model.south.visible = t >= 6.32;
-    model.city.visible = t >= 5.96;
-    opening.hidden = !intro;
-    if (intro) {
-      const reveal = smooth(t, 0.95, 1.65),
-        fly = smooth(t, 4.75, 6.6);
-      opening.style.backgroundColor = "rgba(20,23,28," + (1 - reveal) + ")";
-      $("#opening img").style.opacity = 1 - reveal;
-      $("#badge").textContent =
-        ["01 DENAH", "02 BANGUN", "03 WARNA", "04 MASUK"][
-          t < 1.2 ? 0 : t < 3.12 ? 1 : t < 4.75 ? 2 : 3
-        ] + " · Ruang Kerja LT. 28";
-      $("#progress").style.transform = "scaleX(" + t / 6.6 + ")";
-      const angle = smooth(t, 1.16, 3.18);
-      const start = V([
-        0.01 + 6 * angle,
-        13 - 5 * angle,
-        0.03 + 10 * angle,
-      ]).multiplyScalar(Math.max(1, 0.96 / camera.aspect));
-      eye.lerp(start, 1 - fly);
-      target.lerp(V([0, 0.55, 0]), 1 - fly);
-      fov = T.MathUtils.lerp(48, fov, fly);
-    }
     camera.position.copy(eye);
     camera.lookAt(target);
     camera.fov = fov;
     camera.updateProjectionMatrix();
     const moving =
-      intro ||
       orbitX !== yaw ||
       orbitY !== pitch ||
       progress !== destination ||
@@ -462,7 +428,7 @@ function init(T, config, sky) {
       pending = null;
       show();
     }
-    $("main").classList.toggle("tour", !intro);
+    $("main").classList.add("tour");
     $(".intro").style.opacity = 1 - smooth(progress, 0, 0.115);
     $(".intro").hidden = free || progress >= 0.115;
     $("#step").textContent = steps[index].code;
@@ -470,7 +436,6 @@ function init(T, config, sky) {
     pins.forEach((pin, j) => {
       const pos = pinPositions[j].clone().project(camera);
       pin.hidden =
-        intro ||
         free ||
         blend > 0 ||
         Math.abs(u * 3 - [1, 2, 3, 2][j]) > 0.31 ||
@@ -495,12 +460,16 @@ function init(T, config, sky) {
     // The closest opaque surface owns the click, even when it has no action.
     const hit = ray.intersectObjects(model.pickable, false)[0];
     if (!hit) return -1;
-    return hit.object.userData.ids[hit.instanceId ?? 0];
+    const id = hit.object.userData.ids[hit.instanceId ?? 0];
+    if (id === 1 && hit.object.material.userData.searchField?.(hit.uv))
+      return 5;
+    return id;
   }
   let down, hoverFrame;
   function hover(e) {
     const id = pick(e);
-    canvas.style.cursor = id >= 0 ? "pointer" : free ? "grab" : "";
+    canvas.style.cursor =
+      id === 5 ? "text" : id >= 0 ? "pointer" : free ? "grab" : "";
     pins.forEach((b, i) =>
       b.classList.toggle("active", (id === 4 ? 2 : id) === i),
     );
