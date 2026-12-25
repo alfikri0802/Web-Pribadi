@@ -1,0 +1,149 @@
+// Height (R) and perceptual roughness (G) share a single linear texture.
+// The color texture stays in sRGB. Patterns are generated only once.
+export function finishes(T) {
+  let seed = 791;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const noise = () => random() - 0.5;
+  function surface(pattern, roughness, bumpScale, metalness = 0, repeat = 1) {
+    const size = 512;
+    const maps = [0, 1].map(() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const context = c.getContext("2d");
+      return { context, pixels: context.createImageData(size, size) };
+    });
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const [brightness, height, rough] = pattern(x, y);
+        const i = 4 * (y * size + x);
+        const color = maps[0].pixels.data,
+          data = maps[1].pixels.data;
+        color[i] = color[i + 1] = color[i + 2] = brightness;
+        data[i] = height;
+        data[i + 1] = rough;
+        color[i + 3] = data[i + 3] = 255;
+      }
+    const [map, detail] = maps.map(({ context, pixels }) => {
+      context.putImageData(pixels, 0, 0);
+      const tex = new T.CanvasTexture(context.canvas);
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.repeat.set(repeat, repeat);
+      return tex;
+    });
+    map.colorSpace = T.SRGBColorSpace;
+    return new T.MeshStandardMaterial({
+      map,
+      bumpMap: detail,
+      roughnessMap: detail,
+      roughness,
+      bumpScale,
+      metalness,
+    });
+  }
+  const lines = Array.from({ length: 512 }, noise);
+  const { sin, cos } = Math;
+  const timber = surface(
+    (x, y) => {
+      const v =
+        y +
+        5 * sin(x * 0.012 + y * 0.023) +
+        2 * sin(x * 0.036 + y * 0.05) +
+        0.25 * sin(x * 0.118);
+      const pore = lines[Math.floor(v + 512) % 512] * 28 + noise() * 16;
+      const ring = sin(v * 0.39 + sin(v * 0.17) * 3);
+      const grain =
+        ring * 16 +
+        sin(v * 2.5) * 8 +
+        pore -
+        29 * Math.pow(Math.max(0, ring), 8);
+      return [220 + grain, 128 + grain, 195 - grain];
+    },
+    0.52,
+    0.0015,
+  );
+  const fabric = surface(
+    (x, y) => {
+      const thread =
+        cos(x * 1.57) * sin(y * 0.785) + cos(y * 1.57) * cos(x * 0.785);
+      const fiber = thread * 27 + noise() * 57;
+      return [211 + fiber, 128 + fiber * 1.6, 228 + fiber * 0.4];
+    },
+    1,
+    0.002,
+    0,
+    4,
+  );
+  const plaster = surface(
+    (x, y) => {
+      const n = noise() * 40 + sin(x * 0.18 + sin(y * 0.12)) * 5;
+      return [235 + n * 0.55, 128 + n * 2, 220 + n];
+    },
+    0.95,
+    0.001,
+    0,
+    3,
+  );
+  const metal = surface(
+    (x, y) => {
+      const scratch = lines[y] * 48 + noise() * 12;
+      return [237 + scratch * 0.7, 128 + scratch, 175 + scratch * 1.7];
+    },
+    0.43,
+    0.00028,
+    0.91,
+  );
+  const cover = surface(
+    (x, y) => {
+      const n = noise() * 46 + sin(x * 0.79) * 7 + cos(y * 0.79) * 6;
+      return [225 + n, 128 + n * 1.4, 195 + n];
+    },
+    0.84,
+    0.0007,
+  );
+  const glass = surface(
+    (x, y) => {
+      const n = sin(0.028 * x + sin(0.021 * y)) * 7 + noise() * 5;
+      return [252 + n * 0.3, 128 + n, 145 + n];
+    },
+    0.27,
+    0.0003,
+    0.35,
+  );
+  glass.transparent = true;
+  glass.opacity = 0.12;
+  glass.depthWrite = false;
+  return { timber, fabric, plaster, metal, cover, glass };
+}
+
+// The small light probe represents the two window walls, a warm ceiling
+// strip and the floor. It is never rendered by the main camera.
+export function environment(T, renderer, scene) {
+  const studio = new T.Scene();
+  const geo = new T.SphereGeometry(6, 24, 12);
+  const sky = new T.ShaderMaterial({
+    side: T.BackSide,
+    vertexShader: `varying vec3 direction;
+  void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec3 direction;
+  void main(){
+   vec3 d=normalize(direction);
+   vec3 rgb=mix(vec3(.16,.095,.055),vec3(.15,.21,.35),smoothstep(-.4,.35,d.y));
+   if(max(d.x,-d.z)>.6 && abs(d.y)<.57){
+    rgb+=mix(vec3(2.9,1.32,.62),vec3(.62,1.18,2.3),smoothstep(-.26,.27,d.y));
+    if(fract(atan(d.z,d.x)*3.)<.06)rgb*=.08;
+   }
+   if(d.y>.6 && abs(abs(d.x)-.38)<.043)rgb+=vec3(7.,5.,3.);
+   if(d.z>.7 && abs(d.y-.24)<.04)rgb+=vec3(4.,2.,.9);
+   gl_FragColor=vec4(rgb,1.);
+  }`,
+  });
+  studio.add(new T.Mesh(geo, sky));
+  let probe;
+  return (high) => {
+    const pmrem = new T.PMREMGenerator(renderer);
+    probe?.dispose();
+    probe = pmrem.fromScene(studio, 0, 0.1, 12, { size: high ? 256 : 64 });
+    scene.environment = probe.texture;
+    pmrem.dispose();
+  };
+}
