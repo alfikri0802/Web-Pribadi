@@ -1,10 +1,19 @@
 // Height (R) and perceptual roughness (G) share a single linear texture.
 // The color texture stays in sRGB. Patterns are generated only once.
-export function finishes(T) {
+// Generate one pair of canvases at a time while the library downloads.
+// Yield between materials so the loading screen and menu stay responsive.
+export async function prepareFinishes() {
   let seed = 791;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const noise = () => random() - 0.5;
-  function surface(pattern, roughness, bumpScale, metalness = 0, repeat = 1) {
+  async function surface(
+    pattern,
+    roughness,
+    bumpScale,
+    metalness = 0,
+    repeat = 1,
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const size = 512;
     const maps = [0, 1].map(() => {
       const c = document.createElement("canvas");
@@ -23,9 +32,21 @@ export function finishes(T) {
         data[i + 1] = rough;
         color[i + 3] = data[i + 3] = 255;
       }
-    const [map, detail] = maps.map(({ context, pixels }) => {
-      context.putImageData(pixels, 0, 0);
-      const tex = new T.CanvasTexture(context.canvas);
+    for (const { context, pixels } of maps) context.putImageData(pixels, 0, 0);
+    return {
+      canvases: maps.map(({ context }) => context.canvas),
+      roughness,
+      bumpScale,
+      metalness,
+      repeat,
+    };
+  }
+  function makeMaterial(
+    T,
+    { canvases, roughness, bumpScale, metalness, repeat },
+  ) {
+    const [map, detail] = canvases.map((canvas) => {
+      const tex = new T.CanvasTexture(canvas);
       tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.repeat.set(repeat, repeat);
       return tex;
@@ -42,7 +63,7 @@ export function finishes(T) {
   }
   const lines = Array.from({ length: 512 }, noise);
   const { sin, cos } = Math;
-  const timber = surface(
+  const timber = await surface(
     (x, y) => {
       const v =
         y +
@@ -61,7 +82,7 @@ export function finishes(T) {
     0.52,
     0.0015,
   );
-  const fabric = surface(
+  const fabric = await surface(
     (x, y) => {
       const thread =
         cos(x * 1.57) * sin(y * 0.785) + cos(y * 1.57) * cos(x * 0.785);
@@ -73,7 +94,7 @@ export function finishes(T) {
     0,
     4,
   );
-  const plaster = surface(
+  const plaster = await surface(
     (x, y) => {
       const n = noise() * 40 + sin(x * 0.18 + sin(y * 0.12)) * 5;
       return [235 + n * 0.55, 128 + n * 2, 220 + n];
@@ -83,7 +104,7 @@ export function finishes(T) {
     0,
     3,
   );
-  const metal = surface(
+  const metal = await surface(
     (x, y) => {
       const scratch = lines[y] * 48 + noise() * 12;
       return [237 + scratch * 0.7, 128 + scratch, 175 + scratch * 1.7];
@@ -92,7 +113,7 @@ export function finishes(T) {
     0.00028,
     0.91,
   );
-  const cover = surface(
+  const cover = await surface(
     (x, y) => {
       const n = noise() * 46 + sin(x * 0.79) * 7 + cos(y * 0.79) * 6;
       return [225 + n, 128 + n * 1.4, 195 + n];
@@ -100,7 +121,7 @@ export function finishes(T) {
     0.84,
     0.0007,
   );
-  const glass = surface(
+  const glass = await surface(
     (x, y) => {
       const n = sin(0.028 * x + sin(0.021 * y)) * 7 + noise() * 5;
       return [252 + n * 0.3, 128 + n, 145 + n];
@@ -109,10 +130,15 @@ export function finishes(T) {
     0.0003,
     0.35,
   );
-  glass.transparent = true;
-  glass.opacity = 0.12;
-  glass.depthWrite = false;
-  return { timber, fabric, plaster, metal, cover, glass };
+  return (T) => {
+    const materials = { timber, fabric, plaster, metal, cover, glass };
+    for (const key of Object.keys(materials))
+      materials[key] = makeMaterial(T, materials[key]);
+    materials.glass.transparent = true;
+    materials.glass.opacity = 0.12;
+    materials.glass.depthWrite = false;
+    return materials;
+  };
 }
 
 // The small light probe represents the two window walls, a warm ceiling

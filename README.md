@@ -3,11 +3,13 @@
 Portofolio Three.js r174 untuk GitHub Pages. Situs langsung membuka ruang kerja. Menu **Lihat area** dapat digunakan selama pemuatan 3D.
 
 - Gulir atau usap untuk menjelajah empat area. Tombol **Lihat area** memuat pintasan, pencarian Google, tiga suasana cahaya, mode orbit, kualitas grafis dan reset kamera.
-- Pilih **Tentang Saya** di area diskusi, **Portofolio** atau **Terminal Laptop** di meja kerja, dan **Kontak** di rak buku atau jendela. Tutup dengan × atau Esc.
+- Pilih **Tentang Saya** di area diskusi. Di meja kerja, klik monitor untuk **Portofolio**, laptop untuk **Terminal**, atau ponsel di antara mouse dan lampu untuk **Kontak**. Tutup dengan × atau Esc.
 - Terminal menerima `help`, `tentang`, `proyek`, `kontak`, `tema siang`, `tema golden_hour`, `tema malam`, dan `clear`. Perintah Inggris sebelumnya tetap tersedia.
 - `room.js` menyusun ruangan, `shapes.js` membentuk geometri, `materials.js` membuat tekstur PBR dan pencahayaan lingkungan, dan `script.js` menangani tur dan antarmuka. Posisi utama, pencahayaan dan jalur kamera mengacu pada `ruangan.json`. Identitas mengikuti konten Al Fikri di HTML. Panorama kota berada di luar kaca. Foto kantor lama hanya dipakai sebagai cadangan jika 3D gagal dimuat.
 
 ## Tampilan dan kinerja
+
+Saat halaman dibuka, pengunjung melihat pratinjau ruangan dan indikator pemuatan. Browser memilih satu pratinjau berdasarkan orientasi layar. Tekstur dibuat bertahap sambil memuat Three.js dan panorama `assets/kota.webp`. Begitu tampilan 3D pertama siap, pratinjau menghilang tanpa jeda tambahan.
 
 Suasana awal adalah Golden Hour. Pilih Siang atau Malam Kota di **Lihat area**. Klik kolom pencarian di monitor untuk menelusuri Google di tab baru. Pilih Portofolio untuk membuka galeri. Gunakan roda mouse, geser horizontal, atau tombol panah untuk pindah proyek. Terminal tetap tersedia di laptop.
 

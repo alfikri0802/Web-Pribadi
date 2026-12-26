@@ -1,10 +1,10 @@
 import { createGallery, projects } from "./gallery.js";
-import { build } from "./room.js";
 const $ = (s) => document.querySelector(s);
 const pins = [...document.querySelectorAll(".pins button")];
 const icons = {
   file: "M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5",
   code: "M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18",
+  chat: "M4 17a10 10 0 1 1 4 4L2 22zM8 12h.5m3.5 0h.5m3.5 0h.5",
   mail: "M2 5h20v14H2zM2 6l10 7 10-7",
   reset: "M3 4v6h6M3 10a9 9 0 1 1 2 8",
   orbit:
@@ -28,14 +28,14 @@ const email = $("#email").textContent.trim();
 $("#copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(email);
-    $("#copy").textContent = "Tersalin ✓";
+    $("#copy span").textContent = "Tersalin ✓";
   } catch {
     const range = document.createRange();
     range.selectNodeContents($("#email"));
     const selection = getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-    $("#copy").textContent = "Salin alamat yang dipilih";
+    $("#copy span").textContent = "Salin alamat yang dipilih";
   }
 };
 
@@ -117,11 +117,11 @@ function closeFocus() {
   selected = -1;
   focus(-1);
 }
-// Search and portfolio share the monitor. Contacts have two viewpoints.
+// Search and portfolio share the monitor. The phone owns the contact screen.
 function panel(objectId, zoom = false) {
   toggle(false);
   const search = objectId === 5;
-  const id = search ? 1 : objectId === 4 ? 2 : objectId;
+  const id = search ? 1 : objectId;
   const article = search
     ? "google"
     : ["about", "portfolio", "contacts", "terminal"][id];
@@ -131,8 +131,11 @@ function panel(objectId, zoom = false) {
       .querySelectorAll("article")
       .forEach((a) => (a.hidden = a.id !== article));
     dialog.classList.toggle("console", zoom && (id === 1 || id === 3));
+    dialog.classList.toggle("phone", id === 2);
+    dialog.classList.toggle("docked", id === 2 && zoom);
     dialog.classList.toggle("gallery", article === "portfolio");
 
+    if (id === 2) $("#copy span").textContent = "Salin email";
     if (!dialog.open) dialog.showModal();
     if (article === "portfolio") {
       gallery.reset();
@@ -147,7 +150,7 @@ function panel(objectId, zoom = false) {
     dialog.scrollTop = 0;
   }
   if (zoom && !document.body.classList.contains("static")) {
-    selected = search ? 1 : objectId;
+    selected = id;
     if (dialog.open) {
       show();
       return;
@@ -187,14 +190,40 @@ addEventListener("keydown", (e) => {
 pins.forEach((b) => (b.hidden = true));
 history.scrollRestoration = "manual";
 scrollTo(0, 0);
+async function loadThree() {
+  let timer;
+  try {
+    // Do not leave visitors waiting on an unresponsive CDN.
+    return await Promise.race([
+      import("three"),
+      new Promise((_, reject) => {
+        timer = setTimeout(reject, 2500);
+      }),
+    ]);
+  } catch {
+    return import("./assets/three/three.module.min.js");
+  } finally {
+    clearTimeout(timer);
+  }
+}
 try {
-  const [T, config] = await Promise.all([
-    import("three").catch(() => import("./assets/three/three.module.min.js")),
+  const skyImage = new Image();
+  skyImage.src = "./assets/kota.webp";
+  const [T, config, { build }, finishes] = await Promise.all([
+    loadThree(),
     fetch("./ruangan.json").then((r) => r.json()),
+    import("./room.js"),
+    import("./materials.js").then(({ prepareFinishes }) => prepareFinishes()),
+    skyImage.decode(),
   ]);
-  const sky = await new T.TextureLoader().loadAsync("./assets/kota.png");
+  const sky = new T.Texture(skyImage);
+  sky.needsUpdate = true;
   sky.colorSpace = T.SRGBColorSpace;
-  init(T, config, sky);
+  $(".loading span").textContent = "Menyiapkan pencahayaan";
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  );
+  init(T, config, sky, build, finishes);
 } catch (error) {
   console.warn("Mode statis", error);
 
@@ -202,7 +231,7 @@ try {
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
 }
-function init(T, config, sky) {
+function init(T, config, sky, build, finishes) {
   const canvas = $("canvas"),
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
@@ -210,7 +239,7 @@ function init(T, config, sky) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMappingExposure = 0.94;
-  const model = build(T, scene, config, sky, renderer);
+  const model = build(T, scene, config, sky, renderer, finishes(T));
   const V = (a) => new T.Vector3(...a);
   const steps = config.waypoints;
   const curve = (points) => new T.CatmullRomCurve3(points.map(V));
@@ -238,7 +267,7 @@ function init(T, config, sky) {
   const pinPositions = [
     [0, 0, 0],
     [0.289, 0.102, 0.084],
-    [0, 0, 0],
+    [0, 0.145, 0],
     [-0.065, 0.076, -0.015],
   ].map((delta, i) => model.anchors[i].clone().add(V(delta)));
   const dots = [];
@@ -314,7 +343,14 @@ function init(T, config, sky) {
     request();
   }
   addEventListener("scroll", onScroll);
-  addEventListener("resize", size);
+  addEventListener("resize", () => {
+    // Keep the same waypoint when rotating a phone or resizing the window.
+    scrollTo(
+      0,
+      destination * (document.documentElement.scrollHeight - innerHeight),
+    );
+    size();
+  });
   // Reduce the pixel budget during motion on slower devices only.
   // Restore the full resolution on the last frame, then stop rendering.
   let slowFrames = 0;
@@ -369,13 +405,22 @@ function init(T, config, sky) {
     const mobile = innerWidth < innerHeight;
     const eye = path.getPoint(u),
       target = aim.getPoint(u);
-    if (mobile) target.x -= 0.33 * Math.max(0, 1 - Math.abs(u * 3 - 2));
+    // Pull back over the chair so the laptop and phone fit on narrow screens.
+    const deskView = Math.max(0, 1 - Math.abs(u * 3 - 2));
+    const narrow = 1 - smooth(camera.aspect, 0.88, 1.45);
+    if (narrow) {
+      const extra =
+        clamp(0.74 / camera.aspect - 0.62, 0.12, 1.25) * deskView * narrow;
+      eye.y += extra * 0.8;
+      eye.z += extra * 0.85;
+      eye.x -= extra * 0.26;
+    }
     let fov =
       T.MathUtils.lerp(
         steps[i].camera.fov,
         steps[i + 1].camera.fov,
         u * 3 - i,
-      ) + (mobile ? 26 : 6);
+      ) + T.MathUtils.lerp(mobile ? 26 : 6, 6 + 34 * narrow, deskView);
     orbitX = damp(orbitX, yaw);
     orbitY = damp(orbitY, pitch);
     if (free || orbitX || orbitY) {
@@ -390,24 +435,24 @@ function init(T, config, sky) {
     }
     if (blend) {
       const anchor = model.anchors[detail];
-      let closeUp = [
-        V([-1.6, 1.38, 1.43]),
-        null,
-        V([4.13, 1.56, -1.48]),
-        null,
-        V([-3.38, 1.43, 0.33]),
-      ][detail];
+      let closeUp = V([-1.6, 1.38, 1.43]);
       const screen = model.displays[detail];
       if (screen) {
         // Face the display along its physical normal. Project the real
         // screen dimensions into CSS pixels, including after a resize.
         const { width, height, normal } = screen;
         const span = 2 * Math.tan(T.MathUtils.degToRad(18));
-        const distance = clamp(
-          width / (0.89 * camera.aspect * span),
-          height / (span * 0.72),
-          height / (span * 0.51),
-        );
+        const distance =
+          detail === 2
+            ? Math.max(
+                width / (span * camera.aspect * 0.88),
+                height / (span * Math.max(0.87, 490 / innerHeight)),
+              )
+            : clamp(
+                width / (0.89 * camera.aspect * span),
+                height / (span * 0.72),
+                height / (span * 0.51),
+              );
         closeUp = anchor.clone().addScaledVector(normal, distance);
         const scale = innerHeight / (span * distance);
         dialog.style.setProperty("--display-w", width * scale + "px");
@@ -443,7 +488,7 @@ function init(T, config, sky) {
       pin.hidden =
         free ||
         blend > 0 ||
-        Math.abs(u * 3 - [1, 2, 3, 2][j]) > 0.31 ||
+        Math.abs(u * 3 - [1, 2, 2, 2][j]) > 0.31 ||
         pos.z > 1;
       if (pin.hidden) return;
       const x = ((1 + pos.x) * innerWidth) / 2;
@@ -475,9 +520,7 @@ function init(T, config, sky) {
     const id = pick(e);
     canvas.style.cursor =
       id === 5 ? "text" : id >= 0 ? "pointer" : free ? "grab" : "";
-    pins.forEach((b, i) =>
-      b.classList.toggle("active", (id === 4 ? 2 : id) === i),
-    );
+    pins.forEach((b, i) => b.classList.toggle("active", id === i));
   }
   let latest;
   canvas.onpointerdown = (e) => {

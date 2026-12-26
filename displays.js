@@ -109,3 +109,36 @@ export function paintDisplay(c, laptop) {
   shine.addColorStop(1, "#ffd3a515");
   box(0, 0, w, 640, 0, shine);
 }
+
+// Keep the small lock screen legible from the desk camera.
+export function paintPhone(c) {
+  const bg = c.createLinearGradient(0, 0, 165, 740);
+  bg.addColorStop(0, "#142843");
+  bg.addColorStop(0.36, "#52749c");
+  bg.addColorStop(0.55, "#ffbe88");
+  bg.addColorStop(1, "#10182a");
+  c.fillStyle = bg;
+  c.fillRect(0, 0, 360, 756);
+  for (const [i, color] of ["#67465b", "#363249", "#111d30"].entries()) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, 370 + i * 110);
+    c.bezierCurveTo(160, 500, 260, 460 + i * 90, 360, 360 + i * 60);
+    c.lineTo(360, 756);
+    c.lineTo(0, 756);
+    c.fill();
+  }
+  c.fillStyle = "#040609";
+  c.beginPath();
+  c.roundRect(124, 14, 112, 31, 16);
+  c.fill();
+  c.fillStyle = "#fff";
+  c.textAlign = "center";
+  c.font = "bold 102px Arial";
+  c.fillText("17.48", 180, 205);
+  c.font = "bold 33px Arial";
+  c.fillText("Kontak", 180, 654);
+  c.beginPath();
+  c.roundRect(118, 727, 124, 6, 3);
+  c.fill();
+}

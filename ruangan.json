@@ -57,6 +57,10 @@
         "position": [0.97, 0.76, -0.99],
         "rotationY": -0.18
       },
+      "smartphone": {
+        "deskOffset": [0.632, 0.75, 0.14],
+        "rotationY": -0.14
+      },
       "deskLamp": {
         "position": [2.32, 0.76, -0.6],
         "type": "architectural_matte_brass"
@@ -158,9 +162,9 @@
       "headline": "Meja Kerja Utama",
       "description": "Pusat kerja dengan monitor ultrawide dan laptop interaktif. Klik perangkat di meja untuk membuka catatan atau proyek.",
       "camera": {
-        "position": [0.15, 1.52, 1.05],
-        "target": [1.6, 1.04, -0.85],
-        "fov": 42
+        "position": [1.73, 1.56, 0.24],
+        "target": [1.55, 0.98, -0.82],
+        "fov": 49
       }
     },
     {
