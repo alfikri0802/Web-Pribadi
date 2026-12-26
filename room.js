@@ -403,7 +403,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
   rounded(frame, 0, 0, 0, 1.02, 1.28, 0.08, 0.009, 0x30251e, timber);
   part(frame, 0, 0, 0.043, 0.965, 1.225, 0.009, gold, metal);
   part(frame, 0, 0, 0.049, 0.932, 1.19, 0.006, 0xfff0d5);
-  // The temporary landscape is replaced by a portrait once supplied.
+  // Keep the print free of text even if the photo is still downloading.
   const print = new T.MeshBasicMaterial({
     map: texture(480, 640, (c) => {
       const bg = c.createLinearGradient(0, 0, 0, 570);
@@ -431,14 +431,10 @@ export function build(T, scene, config, sky, renderer, finishes) {
         c.lineTo(480, 640);
         c.fill();
       });
-      c.fillStyle = "#fff1d9";
-      c.font = "38px Georgia";
-      c.textAlign = "center";
-      c.fillText("Al Fikri", 240, 587);
     }),
     toneMapped: false,
   });
-  part(frame, 0, 0, 0.053, 0.77, 1.027, 1, 0xffffff, print, plane);
+  part(frame, 0, 0, 0.053, 0.816, 1.02, 1, 0xffffff, print, plane);
   for (const x of [-0.23, 0.23])
     rod(frame, [x, 0.74, -0.03], [x, 0.74, 0.17], 0.016, gold, metal);
   rounded(frame, 0, 0.74, 0.17, 0.73, 0.05, 0.065, 0.01, gold, metal);
@@ -1331,7 +1327,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     room,
     city,
     fog,
-    portrait: print.map,
+    portrait: print,
     quality,
     pickable,
     theme,

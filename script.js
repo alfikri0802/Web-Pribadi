@@ -210,12 +210,15 @@ async function loadThree() {
 try {
   const skyImage = new Image();
   skyImage.src = "./assets/kota.webp";
+  const sunset = new Image();
+  sunset.src = "./assets/langit.webp";
   const [T, config, { build }, finishes] = await Promise.all([
     loadThree(),
     fetch("./ruangan.json").then((r) => r.json()),
     import("./room.js"),
     import("./materials.js").then(({ prepareFinishes }) => prepareFinishes()),
     skyImage.decode(),
+    sunset.decode().catch(() => {}),
   ]);
   const sky = new T.Texture(skyImage);
   sky.needsUpdate = true;
@@ -224,7 +227,7 @@ try {
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
-  init(T, config, sky, build, finishes);
+  init(T, config, sky, build, finishes, sunset);
 } catch (error) {
   console.warn("Mode statis", error);
 
@@ -232,7 +235,7 @@ try {
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
 }
-function init(T, config, sky, build, finishes) {
+function init(T, config, sky, build, finishes, sunset) {
   const canvas = $("canvas"),
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
@@ -241,31 +244,17 @@ function init(T, config, sky, build, finishes) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMappingExposure = 0.94;
   const model = build(T, scene, config, sky, renderer, finishes(T));
-  // Paint into the existing canvas when a photo has been configured.
-  // No download or broken image while the portrait is still pending.
+  // Load independently of the first frame. Preserve the image's proportions.
   if (config.meta.portraitImage) {
-    const photo = new Image();
-    photo.onload = () => {
-      const canvas = model.portrait.image;
-      const zoom = Math.max(
-        canvas.width / photo.width,
-        canvas.height / photo.height,
-      );
-      const w = photo.width * zoom,
-        h = photo.height * zoom;
-      canvas
-        .getContext("2d")
-        .drawImage(
-          photo,
-          (canvas.width - w) / 2,
-          (canvas.height - h) / 2,
-          w,
-          h,
-        );
-      model.portrait.needsUpdate = true;
+    new T.TextureLoader().load(config.meta.portraitImage, (photo) => {
+      photo.colorSpace = T.SRGBColorSpace;
+      const aspect = photo.image.width / photo.image.height;
+      photo.repeat.set(Math.min(1, 0.8 / aspect), Math.min(1, aspect / 0.8));
+      photo.offset.set((1 - photo.repeat.x) / 2, (1 - photo.repeat.y) / 2);
+      model.portrait.map.dispose();
+      model.portrait.map = photo;
       request();
-    };
-    photo.src = config.meta.portraitImage;
+    });
   }
   const V = (a) => new T.Vector3(...a);
   const steps = config.waypoints;
@@ -276,7 +265,13 @@ function init(T, config, sky, build, finishes) {
       scrollProgress: entryEnd + (1 - entryEnd) * s.scrollProgress,
     })),
   ];
-  const updateExterior = exterior(T, scene, sky, config.meta.floorLevel);
+  const updateExterior = exterior(
+    T,
+    scene,
+    sky,
+    config.meta.floorLevel,
+    sunset,
+  );
   const enter = flight(T, steps[0].camera);
   const curve = (points) => new T.CatmullRomCurve3(points.map(V));
   const [a, b, c, d] = steps.map((s) => s.camera);
@@ -393,6 +388,12 @@ function init(T, config, sky, build, finishes) {
   // Restore the full resolution on the last frame, then stop rendering.
   let slowFrames = 0,
     stalledFrames = 0;
+  let trafficTimer,
+    trafficTime = 0,
+    trafficLast = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) request();
+  });
   function drawingSize(moving) {
     const limit = high ? 1.5 : 1;
     let budget = Infinity;
@@ -483,7 +484,14 @@ function init(T, config, sky, build, finishes) {
     if (free && !indoor) orbit(false);
     $("#orbit").disabled = !indoor;
     const wasVisible = model.room.visible;
-    updateExterior(progress, eye, model, camera);
+    // Idle traffic is optional. Never keep rendering on low-power settings.
+    clearTimeout(trafficTimer);
+    const animateCars =
+      high && !reduced && !document.hidden && progress < 0.24 && !dialog.open;
+    if (animateCars && trafficLast)
+      trafficTime += Math.min(150, now - trafficLast) / 1000;
+    trafficLast = animateCars ? now : 0;
+    updateExterior(progress, eye, target, model, camera, trafficTime);
     if (high && model.room.visible && !wasVisible)
       renderer.shadowMap.needsUpdate = true;
     orbitX = damp(orbitX, yaw);
@@ -566,6 +574,7 @@ function init(T, config, sky, build, finishes) {
         clamp(((1 - pos.y) * innerHeight) / 2, 130, innerHeight - 80) + "px";
     });
     if (moving) frame = requestAnimationFrame(draw);
+    else if (animateCars) trafficTimer = setTimeout(request, 65);
   }
   const ray = new T.Raycaster();
   function pick(e) {
