@@ -396,7 +396,53 @@ export function build(T, scene, config, sky, renderer, finishes) {
     part(shelf, i + 0.5, 0.307, 0.28, 0.18, 0.011, 0.026, gold, metal);
   }
   part(room, 2, 0.4, 3.16, 2.6, 0.8, 0.55, oak, timber);
-  books(room, 1, 0.8, 3, 9);
+  books(group(room, [1.54, 0.8, 3.08], Math.PI), 0, 0, 0, 9);
+
+  // A matted portrait on the slatted wall directly behind the chair.
+  const frame = group(south, [1.36, 1.8, 3.36], Math.PI);
+  rounded(frame, 0, 0, 0, 1.02, 1.28, 0.08, 0.009, 0x30251e, timber);
+  part(frame, 0, 0, 0.043, 0.965, 1.225, 0.009, gold, metal);
+  part(frame, 0, 0, 0.049, 0.932, 1.19, 0.006, 0xfff0d5);
+  // The temporary landscape is replaced by a portrait once supplied.
+  const print = new T.MeshBasicMaterial({
+    map: texture(480, 640, (c) => {
+      const bg = c.createLinearGradient(0, 0, 0, 570);
+      bg.addColorStop(0, "#183047");
+      bg.addColorStop(0.6, "#e19b6b");
+      bg.addColorStop(1, "#f6da8a");
+      c.fillStyle = bg;
+      c.fillRect(0, 0, 480, 640);
+      c.fillStyle = "#ffe2aa";
+      c.beginPath();
+      c.arc(283, 238, 106, 0, Math.PI * 2);
+      c.fill();
+      ["#a26355", "#694c50", "#2e3947", "#162639"].forEach((color, i) => {
+        c.fillStyle = color;
+        c.beginPath();
+        c.moveTo(0, 640);
+        for (let x = 0; x <= 480; x += 3)
+          c.lineTo(
+            x,
+            320 +
+              i * 52 +
+              55 * Math.sin(x * 0.012 + i * 2) +
+              9 * Math.cos(x * 0.045 + i * 0.65),
+          );
+        c.lineTo(480, 640);
+        c.fill();
+      });
+      c.fillStyle = "#fff1d9";
+      c.font = "38px Georgia";
+      c.textAlign = "center";
+      c.fillText("Al Fikri", 240, 587);
+    }),
+    toneMapped: false,
+  });
+  part(frame, 0, 0, 0.053, 0.77, 1.027, 1, 0xffffff, print, plane);
+  for (const x of [-0.23, 0.23])
+    rod(frame, [x, 0.74, -0.03], [x, 0.74, 0.17], 0.016, gold, metal);
+  rounded(frame, 0, 0.74, 0.17, 0.73, 0.05, 0.065, 0.01, gold, metal);
+  part(frame, 0, 0.713, 0.17, 0.68, 0.005, 0.044, 0xffdfa1, lit);
 
   const blade = leaf();
   const foliage = new T.MeshStandardMaterial({
@@ -1229,7 +1275,8 @@ export function build(T, scene, config, sky, renderer, finishes) {
     glass.needsUpdate = true;
   }
   quality(false);
-  scene.fog = new T.Fog(0x9296b2, 35, 124);
+  const fog = new T.Fog(0x9296b2, 35, 124);
+  scene.fog = fog;
   for (const mesh of pickable) {
     mesh.castShadow = mesh.material !== glass && mesh.parent !== roof;
     mesh.receiveShadow = true;
@@ -1259,8 +1306,8 @@ export function build(T, scene, config, sky, renderer, finishes) {
     );
     scene.background.set(preset.skyTopColor);
     scene.environmentIntensity = 0.15 + preset.ambientIntensity * 0.28;
-    scene.fog.color.set(preset.skyHorizonColor);
-    scene.fog.far = id === "siang" ? 148 : 185;
+    fog.color.set(preset.skyHorizonColor);
+    fog.far = id === "siang" ? 148 : 185;
   }
   // Preserve bright windows when darkening the sky at night.
   const daylight = { value: 0 };
@@ -1281,6 +1328,10 @@ export function build(T, scene, config, sky, renderer, finishes) {
   };
   theme(config.meta.defaultLighting);
   return {
+    room,
+    city,
+    fog,
+    portrait: print.map,
     quality,
     pickable,
     theme,
