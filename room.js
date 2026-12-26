@@ -1,8 +1,8 @@
-import { paintDisplay, hitsSearch } from "./displays.js";
-import { finishes, environment } from "./materials.js";
+import { paintDisplay, paintPhone, hitsSearch } from "./displays.js";
+import { environment } from "./materials.js";
 import { shapes } from "./shapes.js";
 // Dimensions in metres. Static parts sharing geometry and finish are batched.
-export function build(T, scene, config, sky, renderer) {
+export function build(T, scene, config, sky, renderer, finishes) {
   const f = config.layout.furniture;
   const room = new T.Group(),
     roof = new T.Group();
@@ -24,7 +24,7 @@ export function build(T, scene, config, sky, renderer) {
     return map;
   }
 
-  const { timber, fabric, metal, plaster, glass, cover } = finishes(T);
+  const { timber, fabric, metal, plaster, glass, cover } = finishes;
   metal.envMapIntensity = 0.62;
   const { bevel, leaf } = shapes(T);
   const plain = new T.MeshStandardMaterial({ roughness: 0.52 });
@@ -1007,6 +1007,53 @@ export function build(T, scene, config, sky, renderer) {
     plain,
     cyl,
   ).rotation.z = Math.PI / 2;
+  // A tilted charging stand next to the mouse, with a separate metal rim
+  // and glass face. All dimensions and the zoom target use the same screen.
+  const stand = group(desk, f.smartphone.deskOffset, f.smartphone.rotationY);
+  shadow(stand, 0, 0.001, 0, 0.22, 0.21);
+  rounded(stand, 0, 0.004, 0, 0.108, 0.008, 0.106, 0.003, dark, metal);
+  rounded(stand, 0, 0.055, -0.029, 0.047, 0.105, 0.01, 0.004, dark, metal);
+  const phone = group(stand, [0, 0.105, 0]);
+  phone.rotation.x = -0.36;
+  const phoneW = 0.079,
+    phoneH = 0.166;
+  function silhouette(w, h, r) {
+    const path = new T.Shape();
+    const x = w / 2 - r,
+      y = h / 2 - r;
+    path.absarc(x, y, r, 0, Math.PI / 2);
+    path.absarc(-x, y, r, Math.PI / 2, Math.PI);
+    path.absarc(-x, -y, r, Math.PI, Math.PI * 1.5);
+    path.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2);
+    return path;
+  }
+  const rim = new T.ExtrudeGeometry(silhouette(0.085, 0.172, 0.014), {
+    depth: 0.008,
+    bevelThickness: 0.001,
+    bevelSize: 0.001,
+    bevelSegments: 2,
+    curveSegments: 6,
+  });
+  part(phone, 0, 0, -0.004, 1, 1, 1, 0xb6afa4, metal, rim);
+  for (const y of [0.018, 0.04])
+    rounded(phone, -0.044, y, 0, 0.002, 0.015, 0.004, 0.0008, dark, metal);
+  rounded(phone, 0.044, 0.022, 0, 0.002, 0.023, 0.004, 0.0008, dark, metal);
+  const bezel = new T.ShapeGeometry(silhouette(0.085, 0.172, 0.014), 8);
+  part(phone, 0, 0, 0.0051, 1, 1, 1, 0x07090e, lit, bezel);
+  const face = new T.ShapeGeometry(silhouette(phoneW, phoneH, 0.011), 8);
+  const { position, uv } = face.attributes;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(
+      i,
+      position.getX(i) / phoneW + 0.5,
+      position.getY(i) / phoneH + 0.5,
+    );
+  const phoneGlass = new T.MeshBasicMaterial({
+    map: texture(360, 756, paintPhone),
+    toneMapped: false,
+  });
+  part(phone, 0, 0, 0.0053, 1, 1, 1, 0xffffff, phoneGlass, face);
+
   const monitor = group(
     room,
     f.ultrawideMonitor.position,
@@ -1126,15 +1173,14 @@ export function build(T, scene, config, sky, renderer) {
     while (obj && obj !== root) obj = obj.parent;
     return !!obj;
   }
+  // Check the individual devices before their parent desk.
   const targets = [
-    meeting,
-    monitor,
-    null,
-    laptop,
-    shelf,
-    chair,
-    desk,
-    basePlate,
+    [meeting, 0],
+    [monitor, 1],
+    [stand, 2],
+    [basePlate, 3],
+    [chair, 1],
+    [desk, 1],
   ];
   const pickable = [];
   for (const { mat, geo, list } of batches.values()) {
@@ -1150,24 +1196,14 @@ export function build(T, scene, config, sky, renderer) {
       batch.userData.ids = parts.map(({ obj, color }, i) => {
         batch.setMatrixAt(i, obj.matrixWorld);
         batch.setColorAt(i, new T.Color(color));
-        const id = targets.findIndex((t) => t && ancestor(obj, t));
+        const target = targets.find(([root]) => ancestor(obj, root));
         obj.removeFromParent();
-        return id === 7 ? 3 : id >= 5 ? 1 : id;
+        return target?.[1] ?? -1;
       });
       root.add(batch);
       if (mat !== glass && mat !== shade && mat !== wash) pickable.push(batch);
     }
   }
-  // Keep ray hits on the glass separate from the opaque furniture.
-  const corner = new T.Mesh(new T.BoxGeometry(1.6, 3.2, 0.02), glass);
-  corner.position.set(4.2, 1.6, -3.49);
-  corner.userData.ids = [2];
-  const side = corner.clone();
-  side.rotation.y = Math.PI / 2;
-  side.position.set(4.99, 1.6, -2.66);
-  room.add(corner, side);
-  corner.visible = side.visible = false; // Pick volumes only. Glass is drawn by the window batch.
-  pickable.push(corner, side);
   const probe = environment(T, renderer, scene);
   const sun = new T.DirectionalLight(0xffd4aa, 2);
   sun.castShadow = true;
@@ -1250,14 +1286,18 @@ export function build(T, scene, config, sky, renderer) {
     theme,
     displays: {
       1: { width: 0.88, height: 0.36, normal: monitor.getWorldDirection(V()) },
+      2: {
+        width: phoneW,
+        height: phoneH,
+        normal: phone.getWorldDirection(V()),
+      },
       3: { width: 0.369, height: 0.23, normal: laptop.getWorldDirection(V()) },
     },
     anchors: [
       V(-2.3, 0.83, 0.735),
       monitor.localToWorld(V(0, 0, 0.0112)),
-      V(4.75, 1.42, -2.65),
+      phone.localToWorld(V(0, 0, 0.0053)),
       laptop.localToWorld(V(0, 0, 0.0112)),
-      V(-4.56, 1.33, -0.15),
     ],
   };
 }

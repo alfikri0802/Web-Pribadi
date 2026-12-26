@@ -261,9 +261,6 @@ article a {
   width: fit-content;
   overflow-wrap: anywhere;
 }
-#contacts a {
-  color: #96caff;
-}
 
 #history,
 form,
@@ -310,8 +307,7 @@ h2 {
   margin-top: 14px;
 }
 article p,
-#commands,
-#contacts a {
+#commands {
   color: #dce8f5;
 }
 #terminal a {
@@ -344,10 +340,16 @@ article p,
     width: 35px;
   }
   #menu {
+    white-space: nowrap;
     padding: 0 12px;
   }
   #hint {
     letter-spacing: 0;
+  }
+  .pins button:after {
+    width: 29px;
+    font: 20px/29px Arial;
+    box-shadow: 0 0 0 4px #c9a25b47;
   }
   .pins button {
     padding: 0 8px;
@@ -357,23 +359,48 @@ article p,
     gap: 8px;
   }
 }
+/* The poster is the first camera view and only shows until the first render. */
 body:not(.static) main:not(.tour) {
-  background: radial-gradient(
-    ellipse at 60% 60%,
-    #59433a,
-    #182638 65%,
-    #10131f
-  );
+  background: #1b1f2a center/cover url("./assets/ruang.jpg");
 }
-main:not(.tour) :is(#explore, #places, nav > button, nav label) {
+@media (orientation: portrait) {
+  body:not(.static) main:not(.tour) {
+    background-image: url("./assets/ruang-ponsel.jpg");
+  }
+}
+main:not(.tour) :is(#explore, #places, nav > button, nav label, .pins),
+body:not(.static) main:not(.tour) :is(footer, canvas),
+.tour .loading,
+.static .loading {
   display: none;
 }
-body:not(.static) main:not(.tour) #hint {
-  font-size: 0;
+.loading {
+  display: grid;
+  align-content: center;
+  gap: 11px;
+  height: 48px;
+  width: 220px;
+  font: 11px monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  color: #ffe4b9;
 }
-body:not(.static) main:not(.tour) #hint:before {
-  content: "Memuat ruang…";
-  font-size: 12px;
+.loading::after {
+  content: "";
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #ffe0a6, transparent)
+    no-repeat 0 / 55% 100% #fff3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading::after {
+    animation: glint 1.5s ease-in-out infinite alternate;
+  }
+}
+@keyframes glint {
+  to {
+    background-position: 100%;
+  }
 }
 form,
 #commands {
@@ -469,12 +496,175 @@ dialog.console {
   font: inherit;
   text-underline-offset: 3px;
 }
+/* Use the physical screen's projected bounds, or a standalone device
+   when the visitor opens Kontak directly from the menu. */
+dialog.phone {
+  position: fixed;
+  width: min(320px, 88vw, max(234px, 41dvh));
+  aspect-ratio: 79 / 166;
+  max-height: 94dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 14% / 6.66%;
+  background:
+    radial-gradient(ellipse at 20% 40%, #ffbd8966, transparent 47%),
+    linear-gradient(
+      162deg,
+      #142843 2%,
+      #4a6585 25%,
+      #9c6761 45%,
+      #2e2b40 63%,
+      #10182a 85%
+    );
+  box-shadow:
+    0 0 0 7px #07090e,
+    0 0 0 9px #aaa49c,
+    0 18px 70px #0008;
+  container-type: size;
+  color: white;
+  overscroll-behavior: contain;
+}
+dialog.docked {
+  width: var(--display-w);
+  height: var(--display-h);
+  max-height: 100dvh;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.docked::backdrop {
+  background: #07081044;
+  backdrop-filter: none;
+}
+body:has(.phone[open]) main :is(footer, #dots, .shade, .intro) {
+  visibility: hidden;
+}
+.phone #title {
+  position: absolute;
+  top: 8%;
+  left: 8%;
+  font: 600 14px/36px Arial;
+  margin: 0;
+}
+.phone #close {
+  top: 8%;
+  right: 6%;
+}
+#contacts {
+  padding: 0 6cqw;
+}
+.status {
+  height: 8cqh;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 3cqw;
+  font: bold 4cqw Arial;
+}
+.status svg {
+  width: 14cqw;
+}
+.status::before,
+#contacts::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 32cqw;
+  height: 8cqw;
+  background: #040609;
+  border-radius: 30px;
+}
+#contacts::after {
+  bottom: 2cqh;
+  height: 1.4cqw;
+  background: #fffd;
+}
+.profile {
+  height: 34cqh;
+  padding-top: 4cqh;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1.6cqh;
+  font: 8.5cqw Georgia;
+  text-shadow: 0 2px 14px #21132388;
+}
+.profile svg {
+  width: 26cqw;
+  padding: 3cqw;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffe8c7, #d89268);
+  box-shadow: 0 4px 24px #24183033;
+  stroke: none;
+  fill: #6a4138;
+}
+.contact-list {
+  border-radius: 6cqw;
+  padding: 0 4cqw;
+  background: #0b1426cb;
+  border: var(--line);
+}
 #contacts a {
-  min-height: 50px;
+  width: 100%;
+  height: 12cqh;
+  min-height: 44px;
+  font-size: max(11px, 3.9cqw);
+  color: #b8c8df;
+  gap: 3cqw;
+}
+#contacts a + a {
+  border-top: var(--line);
+}
+#contacts a svg {
+  width: 7cqw;
+  flex: none;
+  color: #ffcf98;
+}
+#contacts #whatsapp svg {
+  color: #83f2bb;
+  stroke-linejoin: round;
+}
+#contacts strong {
+  display: block;
+  font-weight: normal;
+}
+#contacts a strong {
+  color: white;
+  font-size: max(12px, 4.65cqw);
+  margin-top: 3px;
 }
 #copy {
-  color: #e6c788;
+  margin: 3cqh auto 0;
+  justify-content: center;
+  width: 100%;
+  border: var(--line);
+  background: #ffffff0d;
+  color: #ffdfb6;
+  border-radius: 30px;
+  min-height: 42px;
+  height: 8cqh;
   font-size: 13px;
+}
+#contacts a:hover strong,
+#copy:hover {
+  color: #ffce8d;
+}
+@container (max-height: 455px) {
+  .phone #close,
+  .phone #title {
+    top: 6%;
+  }
+  .profile {
+    padding-top: 7cqh;
+    height: 27cqh;
+  }
+  .profile svg,
+  #contacts::after {
+    display: none;
+  }
+  #contacts {
+    padding-bottom: 12px;
+  }
 }
 #about p:first-child {
   color: white;
@@ -675,7 +865,7 @@ dialog.gallery:not(.console) {
   #about {
     font-size: 14px;
   }
-  dialog:not(.console) {
+  dialog:not(.console, .phone) {
     padding: 24px 18px;
   }
 }

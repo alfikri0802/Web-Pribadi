@@ -5,7 +5,23 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Al Fikri — Portofolio Interaktif</title>
     <link rel="icon" href="data:," />
-    <link rel="preload" href="./assets/kota.png" as="image" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="preload"
+      href="./assets/ruang.jpg"
+      as="image"
+      media="(orientation: landscape)"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      href="./assets/ruang-ponsel.jpg"
+      as="image"
+      media="(orientation: portrait)"
+      fetchpriority="high"
+    />
+    <link rel="preload" href="./assets/kota.webp" as="image" />
+    <link rel="preload" href="./ruangan.json" as="fetch" crossorigin />
     <link rel="stylesheet" href="./style.css" />
     <script type="importmap">
       {
@@ -14,6 +30,8 @@
         }
       }
     </script>
+    <link rel="modulepreload" href="./room.js" />
+    <link rel="modulepreload" href="./gallery.js" />
   </head>
   <body>
     <main>
@@ -59,6 +77,9 @@
       <section class="intro">
         <h1>Al Fikri<span>.</span></h1>
         <p>Web Developer &nbsp;·&nbsp; Creative Coder</p>
+        <div class="loading" role="status">
+          <span>Memuat ruang 3D</span>
+        </div>
         <button id="explore">Jelajahi ruang ↓</button>
       </section>
       <div class="pins">
@@ -123,20 +144,42 @@
         <div id="commands"></div>
       </article>
       <article id="contacts">
-        <a id="email" href="mailto:alfikri081002@gmail.com" data-icon="mail"
-          >alfikri081002@gmail.com</a
-        >
-        <button id="copy" data-icon="copy" aria-live="polite">
-          Salin email
+        <div class="status" aria-hidden="true">
+          <span>17.48</span>
+          <svg viewBox="0 0 48 14">
+            <path d="M2 11V9m4 2V7m4 4V5m4 6V3M23 2h19v10H23zM45 5v4" />
+            <path fill="currentColor" d="M26 5h12v4H26z" />
+          </svg>
+        </div>
+        <div class="profile">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="17" r="9" />
+            <path d="M7 44c0-20 34-20 34 0" />
+          </svg>
+          <strong>Al Fikri</strong>
+        </div>
+        <div class="contact-list">
+          <a
+            id="whatsapp"
+            href="https://wa.me/6283870320971"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-icon="chat"
+          >
+            <span>WhatsApp<strong>083870320971</strong></span>
+          </a>
+          <a href="mailto:alfikri081002@gmail.com" data-icon="mail">
+            <span
+              >Email<strong id="email">alfikri081002@gmail.com</strong></span
+            >
+          </a>
+          <a href="https://github.com/alfikri0802" data-icon="code">
+            <span>GitHub<strong>@alfikri0802</strong></span>
+          </a>
+        </div>
+        <button id="copy" data-icon="copy">
+          <span aria-live="polite">Salin email</span>
         </button>
-        <a href="https://github.com/alfikri0802">GitHub · @alfikri0802 ↗</a>
-        <a
-          id="whatsapp"
-          href="https://wa.me/6283870320971"
-          target="_blank"
-          rel="noopener noreferrer"
-          >WhatsApp · 083870320971 ↗</a
-        >
       </article>
       <article id="portfolio">
         <div
