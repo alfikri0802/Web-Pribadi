@@ -1,3 +1,4 @@
+import { exterior, flight, entryEnd, entryStops } from "./approach.js";
 import { createGallery, projects } from "./gallery.js";
 const $ = (s) => document.querySelector(s);
 const pins = [...document.querySelectorAll(".pins button")];
@@ -209,12 +210,15 @@ async function loadThree() {
 try {
   const skyImage = new Image();
   skyImage.src = "./assets/kota.webp";
+  const sunset = new Image();
+  sunset.src = "./assets/langit.webp";
   const [T, config, { build }, finishes] = await Promise.all([
     loadThree(),
     fetch("./ruangan.json").then((r) => r.json()),
     import("./room.js"),
     import("./materials.js").then(({ prepareFinishes }) => prepareFinishes()),
     skyImage.decode(),
+    sunset.decode().catch(() => {}),
   ]);
   const sky = new T.Texture(skyImage);
   sky.needsUpdate = true;
@@ -223,7 +227,7 @@ try {
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
-  init(T, config, sky, build, finishes);
+  init(T, config, sky, build, finishes, sunset);
 } catch (error) {
   console.warn("Mode statis", error);
 
@@ -231,7 +235,7 @@ try {
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
 }
-function init(T, config, sky, build, finishes) {
+function init(T, config, sky, build, finishes, sunset) {
   const canvas = $("canvas"),
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
@@ -240,8 +244,35 @@ function init(T, config, sky, build, finishes) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMappingExposure = 0.94;
   const model = build(T, scene, config, sky, renderer, finishes(T));
+  // Load independently of the first frame. Preserve the image's proportions.
+  if (config.meta.portraitImage) {
+    new T.TextureLoader().load(config.meta.portraitImage, (photo) => {
+      photo.colorSpace = T.SRGBColorSpace;
+      const aspect = photo.image.width / photo.image.height;
+      photo.repeat.set(Math.min(1, 0.8 / aspect), Math.min(1, aspect / 0.8));
+      photo.offset.set((1 - photo.repeat.x) / 2, (1 - photo.repeat.y) / 2);
+      model.portrait.map.dispose();
+      model.portrait.map = photo;
+      request();
+    });
+  }
   const V = (a) => new T.Vector3(...a);
   const steps = config.waypoints;
+  const stops = [
+    ...entryStops,
+    ...steps.map((s) => ({
+      menuLabel: s.menuLabel,
+      scrollProgress: entryEnd + (1 - entryEnd) * s.scrollProgress,
+    })),
+  ];
+  const updateExterior = exterior(
+    T,
+    scene,
+    sky,
+    config.meta.floorLevel,
+    sunset,
+  );
+  const enter = flight(T, steps[0].camera);
   const curve = (points) => new T.CatmullRomCurve3(points.map(V));
   const [a, b, c, d] = steps.map((s) => s.camera);
   // Midpoints keep the camera clear of the chairs and pass around the desk.
@@ -300,21 +331,23 @@ function init(T, config, sky, build, finishes) {
     scrollTo(
       0,
       (document.documentElement.scrollHeight - innerHeight) *
-        steps[i].scrollProgress,
+        stops[i].scrollProgress,
     );
   }
-  steps.forEach((s, i) => {
+  stops.forEach((s, i) => {
     for (const area of ["#places", "#dots"]) {
       const button = document.createElement("button");
       button.setAttribute("aria-label", s.menuLabel);
-      if (area === "#places") button.textContent = s.id + "   " + s.menuLabel;
+      if (area === "#places")
+        button.textContent =
+          String(i + 1).padStart(2, "0") + "   " + s.menuLabel;
       else dots.push(button);
       button.onclick = () => go(i);
       $(area).append(button);
     }
   });
   $("#reset").onclick = () => go(0);
-  $("#explore").onclick = () => go(1);
+  $("#explore").onclick = () => go(3);
   $("#orbit").onclick = () => {
     toggle(false);
     orbit(!free);
@@ -353,10 +386,19 @@ function init(T, config, sky, build, finishes) {
   });
   // Reduce the pixel budget during motion on slower devices only.
   // Restore the full resolution on the last frame, then stop rendering.
-  let slowFrames = 0;
+  let slowFrames = 0,
+    stalledFrames = 0;
+  let trafficTimer,
+    trafficTime = 0,
+    trafficLast = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) request();
+  });
   function drawingSize(moving) {
     const limit = high ? 1.5 : 1;
-    const budget = moving && !high && slowFrames >= 3 ? 480000 : Infinity;
+    let budget = Infinity;
+    if (moving && !high && slowFrames >= 3)
+      budget = stalledFrames >= 3 ? 150000 : 480000;
     const ratio = Math.min(
       devicePixelRatio,
       limit,
@@ -388,20 +430,37 @@ function init(T, config, sky, build, finishes) {
   }
   function draw(now) {
     frame = 0;
-    const alpha = reduced ? 1 : 1 - Math.exp(-Math.max(0, now - last) / 155);
-    if (now - last > 36) slowFrames = Math.min(3, slowFrames + 1);
+    const elapsed = Math.max(0, now - last);
+    const alpha = reduced ? 1 : 1 - Math.exp(-elapsed / 155);
+    if (elapsed > 36) slowFrames = Math.min(3, slowFrames + 1);
+    if (elapsed > 90) stalledFrames = Math.min(3, stalledFrames + 1);
     last = now;
     const damp = (a, b) =>
       Math.abs(a - b) < 0.0003 ? b : T.MathUtils.lerp(a, b, alpha);
-    progress = damp(progress, destination);
+    // Limit large jumps across the flight path, including touch flings.
+    const next = damp(progress, destination);
+    const limit = Math.min(210, elapsed) * 0.00015;
+    progress =
+      reduced || Math.min(progress, destination) >= entryEnd
+        ? next
+        : progress + clamp(next - progress, -limit, limit);
+    const inside = clamp((progress - entryEnd) / (1 - entryEnd), 0, 1);
     blend = damp(blend, selected < 0 ? 0 : 1);
-    const i = progress < 0.33 ? 0 : progress < 0.68 ? 1 : 2;
+    const i = inside < 0.33 ? 0 : inside < 0.68 ? 1 : 2;
     const u =
       (i +
-        (progress - steps[i].scrollProgress) /
+        (inside - steps[i].scrollProgress) /
           (steps[i + 1].scrollProgress - steps[i].scrollProgress)) /
       3;
-    const index = Math.round(u * 3);
+    const index = stops.reduce(
+      (nearest, s, i) =>
+        Math.abs(s.scrollProgress - progress) <
+        Math.abs(stops[nearest].scrollProgress - progress)
+          ? i
+          : nearest,
+      0,
+    );
+    const indoor = progress >= entryEnd - 0.0003;
     const mobile = innerWidth < innerHeight;
     const eye = path.getPoint(u),
       target = aim.getPoint(u);
@@ -421,6 +480,20 @@ function init(T, config, sky, build, finishes) {
         steps[i + 1].camera.fov,
         u * 3 - i,
       ) + T.MathUtils.lerp(mobile ? 26 : 6, 6 + 34 * narrow, deskView);
+    if (!indoor) fov = enter(progress, eye, target, mobile);
+    if (free && !indoor) orbit(false);
+    $("#orbit").disabled = !indoor;
+    const wasVisible = model.room.visible;
+    // Idle traffic is optional. Never keep rendering on low-power settings.
+    clearTimeout(trafficTimer);
+    const animateCars =
+      high && !reduced && !document.hidden && progress < 0.24 && !dialog.open;
+    if (animateCars && trafficLast)
+      trafficTime += Math.min(150, now - trafficLast) / 1000;
+    trafficLast = animateCars ? now : 0;
+    updateExterior(progress, eye, target, model, camera, trafficTime);
+    if (high && model.room.visible && !wasVisible)
+      renderer.shadowMap.needsUpdate = true;
     orbitX = damp(orbitX, yaw);
     orbitY = damp(orbitY, pitch);
     if (free || orbitX || orbitY) {
@@ -481,7 +554,11 @@ function init(T, config, sky, build, finishes) {
     $("main").classList.add("tour");
     $(".intro").style.opacity = 1 - smooth(progress, 0, 0.115);
     $(".intro").hidden = free || progress >= 0.115;
-    $("#step").textContent = steps[index].code;
+    $(".intro").inert = progress > 0.09;
+    $("#step").textContent =
+      String(index + 1).padStart(2, "0") +
+      " — " +
+      stops[index].menuLabel.toUpperCase();
     dots.forEach((dot, j) => dot.classList.toggle("on", index === j));
     pins.forEach((pin, j) => {
       const pos = pinPositions[j].clone().project(camera);
@@ -497,9 +574,11 @@ function init(T, config, sky, build, finishes) {
         clamp(((1 - pos.y) * innerHeight) / 2, 130, innerHeight - 80) + "px";
     });
     if (moving) frame = requestAnimationFrame(draw);
+    else if (animateCars) trafficTimer = setTimeout(request, 65);
   }
   const ray = new T.Raycaster();
   function pick(e) {
+    if (progress < entryEnd - 0.0003 || blend > 0) return -1;
     ray.setFromCamera(
       new T.Vector2(
         (e.clientX / innerWidth) * 2 - 1,

@@ -3,6 +3,7 @@
     "title": "Ruang Kerja LT. 28",
     "subtitle": "Studio & Arsip Personal — DJR / Devik JR",
     "floorLevel": 28,
+    "portraitImage": "./assets/potret.jpg",
     "scale": "1:50",
     "language": "id",
     "floorplanImage": "./denah.png",

@@ -12,7 +12,7 @@ body {
   font:
     15px Arial,
     sans-serif;
-  height: 480vh;
+  height: 920vh;
   scrollbar-width: none;
 }
 html::-webkit-scrollbar {
@@ -146,8 +146,8 @@ nav {
   border-bottom: var(--line);
   padding: 5px 0;
 }
-#places {
-  grid-template-columns: 1fr;
+#places button {
+  font-size: 13px;
 }
 nav label {
   display: flex;
@@ -880,5 +880,41 @@ body:has(dialog[open]) header {
 @media (max-width: 400px) {
   .links {
     grid-template-columns: 1fr;
+  }
+}
+
+#scan {
+  position: absolute;
+  left: 7%;
+  top: 44%;
+  text-shadow: 0 2px 18px #000;
+  pointer-events: none;
+}
+#scan span {
+  display: block;
+  text-transform: uppercase;
+  font: 12px monospace;
+  letter-spacing: 3px;
+  color: #ffe9b8;
+}
+#scan strong {
+  font: clamp(58px, 8vw, 120px)/1 Georgia;
+}
+#scan::after {
+  content: "";
+  display: block;
+  height: 1px;
+  background: linear-gradient(90deg, #ffd998, transparent);
+  width: 25vw;
+}
+@media (orientation: portrait) {
+  #scan {
+    top: auto;
+    bottom: 12%;
+  }
+}
+@media (max-height: 520px) {
+  #dots button {
+    min-height: 23px;
   }
 }

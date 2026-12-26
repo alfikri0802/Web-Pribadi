@@ -20,6 +20,7 @@
       media="(orientation: portrait)"
       fetchpriority="high"
     />
+    <link rel="preload" href="./assets/langit.webp" as="image" />
     <link rel="preload" href="./assets/kota.webp" as="image" />
     <link rel="preload" href="./ruangan.json" as="fetch" crossorigin />
     <link rel="stylesheet" href="./style.css" />
@@ -30,12 +31,14 @@
         }
       }
     </script>
+    <link rel="modulepreload" href="./approach.js" />
+    <link rel="modulepreload" href="./district.js" />
     <link rel="modulepreload" href="./room.js" />
     <link rel="modulepreload" href="./gallery.js" />
   </head>
   <body>
     <main>
-      <canvas aria-label="Kantor interaktif LT. 28"></canvas>
+      <canvas aria-label="Tur kota dan kantor interaktif lantai 28"></canvas>
       <div class="shade"></div>
       <header>
         <svg class="logo" viewBox="0 0 66 36" aria-label="AF">
@@ -50,13 +53,13 @@
           Lihat area ☰
         </button>
         <nav id="areas" hidden>
-          <div id="places"></div>
           <div class="links">
             <button data-id="0">Tentang Saya</button
             ><button data-id="1">Portofolio</button
             ><button data-id="2">Kontak</button>
             <button id="find">Cari di Google</button>
           </div>
+          <div id="places"></div>
           <label
             >Suasana
             <select id="theme">
@@ -80,8 +83,11 @@
         <div class="loading" role="status">
           <span>Memuat ruang 3D</span>
         </div>
-        <button id="explore">Jelajahi ruang ↓</button>
+        <button id="explore">Masuk ke kantor ↓</button>
       </section>
+      <div id="scan" hidden aria-hidden="true">
+        <span>Lantai</span><strong>01</strong>
+      </div>
       <div class="pins">
         <button data-id="0">Tentang Saya</button>
         <button data-id="1">Portofolio</button>
@@ -90,7 +96,7 @@
       </div>
       <div id="dots"></div>
       <footer>
-        <span id="step">01 — PINTU KACA</span
+        <span id="step">01 — DARI UDARA</span
         ><span id="hint">Gulir untuk tur ↓</span>
       </footer>
     </main>
