@@ -150,7 +150,9 @@ export function build(T, scene, config, sky, renderer, finishes) {
     [5, 0, 7, 4, -Math.PI / 2],
   ]) {
     const wall = group(room, [x, 0, z], a);
-    part(wall, 0, 1.6, 0, w, 3.2, 0.01, 0x86aed2, glass);
+    // The outside reflection is already drawn by the approach. Only shade
+    // the inside face here, avoiding a second full-window PBR pass.
+    part(wall, 0, 1.6, 0, w, 3.2, 1, 0x86aed2, glass, plane);
     for (let i = 0; i <= n; i++)
       part(wall, w * (i / n - 0.5), 1.6, 0, 0.055, 3.2, 0.11, dark);
     for (const y of [0.075, 3.11]) part(wall, 0, y, 0, w, 0.15, 0.16, dark);
@@ -721,13 +723,34 @@ export function build(T, scene, config, sky, renderer, finishes) {
       for (const j of [-1, 1])
         shadow(p, i * 0.23, 0.003, j * 0.22, 0.19, 0.195);
   }
-  for (const x of [-2.6, -2]) {
-    rod(roof, [x, 3.12, 0.6], [x, 2.12, 0.6], 0.012, dark);
-    part(roof, x, 2.08, 0.6, 0.14, 0.18, 0.14, gold, metal, cyl);
-    glow(roof, x, 1.94, 0.6, 1.15);
-    part(roof, x, 1.935, 0.6, 0.24, 0.24, 0.24, 0xffe5af, lit, ball);
+  // Twin pendants above the meeting table. Both cords terminate in a
+  // ceiling rail spanning the slats, with a brass rim and an opal diffuser.
+  const [tableX, , tableZ] = f.meetingTable.position;
+  const pendants = group(roof, [tableX, 0, tableZ]);
+  rounded(pendants, 0, 3.076, 0, 0.89, 0.052, 0.13, 0.012, dark, metal);
+  const bell = new T.LatheGeometry(
+    [
+      [0.183, -0.003],
+      [0.185, 0.009],
+      [0.173, 0.03],
+      [0.133, 0.072],
+      [0.083, 0.102],
+      [0.05, 0.133],
+      [0.045, 0.145],
+    ].map(([r, y]) => new T.Vector2(r, y)),
+    32,
+  );
+  for (const x of [-0.315, 0.315]) {
+    part(pendants, x, 3.032, 0, 0.066, 0.05, 0.066, gold, metal, cyl);
+    rod(pendants, [x, 3.03, 0], [x, 2.326, 0], 0.02, dark);
+    part(pendants, x, 2.304, 0, 0.078, 0.108, 0.078, gold, metal, cyl);
+    part(pendants, x, 2.12, 0, 1, 1, 1, 0x373335, metal, bell);
+    part(pendants, x, 2.115, 0, 0.37, 0.021, 0.37, gold, metal, cyl);
+    part(pendants, x, 2.1, 0, 0.341, 0.022, 0.341, 0xffe1b0, lit, cyl);
+    part(pendants, x, 2.096, 0, 0.32, 0.144, 0.32, 0xffe8bf, lit, ball);
+    glow(pendants, x, 2.045, 0, 0.72);
   }
-  light(room, -2.3, 1.8, 0.6, 2.6, 3.6);
+  light(room, tableX, 1.96, tableZ, 2.8, 3.6);
   light(room, 1.3, 2.77, 0.32, 2.3, 4);
   shadow(room, -4.67, 0.005, -0.1, 1.95, 6);
   shadow(room, 2, 0.005, 3.02, 4, 1.85);
@@ -964,12 +987,12 @@ export function build(T, scene, config, sky, renderer, finishes) {
   shadow(desk, 0.77, 0.752, -0.13, 0.29, 0.29);
   part(desk, 0, 0.722, 0.425, 2.16, 0.004, 0.004, gold, metal);
   rounded(desk, 0.13, 0.754, 0.13, 0.82, 0.008, 0.45, 0.003, 0x332922, cover);
+  const keys = bevel(0.024, 0.011, 0.024, 0.003, 1);
   function keyboard(p, x, y, z, width) {
     const body = group(p, [x, y, z]);
     body.scale.setScalar(width / 0.42);
     rounded(body, 0, 0, 0, 0.42, 0.017, 0.162, 0.007, 0x85898c, metal);
     rounded(body, 0, 0.008, 0, 0.412, 0.008, 0.155, 0.003, 0x232527);
-    const keys = bevel(0.024, 0.011, 0.024, 0.003, 1);
     const rows = [
       "1 2 3 4 5 6 7 8 9 0 - = ⌫",
       "Q W E R T Y U I O P [ ] \\",
@@ -1224,6 +1247,14 @@ export function build(T, scene, config, sky, renderer, finishes) {
     [chair, 1],
     [desk, 1],
   ];
+  // From outside, keycaps and book spines occupy only a few pixels.
+  // Share the instance transforms and materials across both detail levels.
+  const distant = new Map([
+    [binding, new T.BoxGeometry(0.05, 0.28, 0.02)],
+    [keys, new T.BoxGeometry(0.024, 0.011, 0.024)],
+    [blade, leaf(2, 5)],
+  ]);
+  const details = [];
   const pickable = [];
   for (const { mat, geo, list } of batches.values()) {
     for (const root of [room, roof, south]) {
@@ -1242,6 +1273,8 @@ export function build(T, scene, config, sky, renderer, finishes) {
         obj.removeFromParent();
         return target?.[1] ?? -1;
       });
+      if (distant.has(geo))
+        details.push({ batch, full: geo, simple: distant.get(geo) });
       root.add(batch);
       if (mat !== glass && mat !== shade && mat !== wash) pickable.push(batch);
     }
@@ -1328,6 +1361,10 @@ export function build(T, scene, config, sky, renderer, finishes) {
     city,
     fog,
     portrait: print,
+    setDistant(value) {
+      for (const { batch, full, simple } of details)
+        batch.geometry = value ? simple : full;
+    },
     quality,
     pickable,
     theme,

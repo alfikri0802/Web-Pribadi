@@ -36,8 +36,8 @@ export function shapes(T) {
     cache.set(key, geo);
     return geo;
   }
-  function leaf() {
-    const geo = new T.PlaneGeometry(1, 1, 6, 12);
+  function leaf(across = 6, along = 12) {
+    const geo = new T.PlaneGeometry(1, 1, across, along);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const t = pos.getY(i) + 0.5,

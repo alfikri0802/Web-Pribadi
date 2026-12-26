@@ -107,6 +107,17 @@ export function exterior(T, scene, sky, level, sunset) {
     transform.updateMatrix();
     batches.get(key).items.push([transform.matrix.clone(), new T.Color(color)]);
   }
+  function flush(parent) {
+    for (const { mat, geo, items } of batches.values()) {
+      const mesh = new T.InstancedMesh(geo, mat, items.length);
+      items.forEach(([matrix, color], i) => {
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, color);
+      });
+      parent.add(mesh);
+    }
+    batches.clear();
+  }
   function windows(columns, rows) {
     const texture = map(768, rows === 1 ? 160 : 768, (c) => {
       const w = 768 / columns,
@@ -142,9 +153,12 @@ export function exterior(T, scene, sky, level, sunset) {
   const glass = [windows(6, 1), windows(6, 1), windows(6, 1)];
   const glow = finish();
   const rail = finish({ transparent: true, opacity: 0.29, depthWrite: false });
+  // Submit street-level detail separately so it can be culled as one unit.
+  const streetLevel = new T.Group();
+  district.add(streetLevel);
   const traffic = buildDistrict({
     T,
-    district,
+    district: streetLevel,
     ground,
     add,
     map,
@@ -152,6 +166,7 @@ export function exterior(T, scene, sky, level, sunset) {
     finish,
     rand,
   });
+  flush(streetLevel);
   glass.push(windows(6, 1), windows(6, 1));
   // Split each storey into bays: the eastern corner of floor 28 is
   // deliberately open, exactly where the real office sits.
@@ -217,6 +232,7 @@ export function exterior(T, scene, sky, level, sunset) {
         0x524a4a,
       );
   }
+  flush(district);
   // Low podium with deep vertical bronze fins and a lit entrance.
   add(-5, ground + 4, 4.5, 44, 8, 32, 0xffffff, 0, glass[1]);
   add(-5, ground + 8, 4.5, 45, 0.55, 33, 0xcfb693);
@@ -316,14 +332,7 @@ export function exterior(T, scene, sky, level, sunset) {
       }
     }
   }
-  for (const { mat, geo, items } of batches.values()) {
-    const mesh = new T.InstancedMesh(geo, mat, items.length);
-    items.forEach(([matrix, color], i) => {
-      mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, color);
-    });
-    district.add(mesh);
-  }
+  flush(streetLevel);
   // Distant clouds and river lie beyond the last row of real geometry.
   const panorama = new T.Texture(sunset.naturalWidth ? sunset : sky.image);
   panorama.colorSpace = T.SRGBColorSpace;
@@ -387,6 +396,7 @@ export function exterior(T, scene, sky, level, sunset) {
   veil.position.set(0, 1.6, -3.58);
   district.add(veil);
   const label = document.querySelector("#scan");
+  const floorNumber = label.querySelector("strong");
   const smooth = T.MathUtils.smoothstep;
   return (t, eye, target, model, camera, seconds) => {
     const outside = t < 0.405;
@@ -394,11 +404,14 @@ export function exterior(T, scene, sky, level, sunset) {
     camera.near = t < 0.3 ? 0.35 : 0.018;
     district.visible = outside;
     model.room.visible = t > 0.285;
+    model.setDistant(outside);
     model.city.visible = !outside;
     scene.fog = outside ? haze : model.fog;
     label.hidden = t < 0.157 || t > 0.355;
     if (!outside) return;
     horizon.material.color.copy(model.city.material.color);
+    // Once the facade fills the view, the streets and towers are occluded.
+    streetLevel.visible = eye.z < -6.5;
     traffic(t, seconds);
     // A level backdrop keeps the river horizontal on wide screens.
     const yaw = Math.atan2(target.x - eye.x, target.z - eye.z);
@@ -416,21 +429,23 @@ export function exterior(T, scene, sky, level, sunset) {
     haze.near = 265 - 190 * smooth(t, 0.01, 0.14);
     haze.far = 1020 - 340 * smooth(t, 0.07, 0.24);
     const floor = 1 + (level - 1) * smooth(t, 0.18, 0.283);
-    scan.opacity = smooth(t, 0.16, 0.185) * (1 - smooth(t, 0.33, 0.364));
+    const highlight = smooth(t, 0.16, 0.185) * (1 - smooth(t, 0.33, 0.364));
+    // Settle the scan below the pendant lights instead of bleaching the glass.
+    const locked = smooth(t, 0.27, 0.306);
+    scan.opacity = highlight * (1 - 0.52 * locked);
     const podium = 1 - smooth(floor, 3, 4);
     const focus = smooth(t, 0.285, 0.342);
     stripe.scale.x = 1 + podium - 0.55 * focus;
-    stripe.scale.y = 1 - 0.45 * focus;
+    stripe.scale.y = 1 - 0.63 * locked;
     stripe.position.set(
       -5 + 5 * focus,
-      (floor - level) * pitch + 1.6,
+      (floor - level) * pitch + 1.6 - 1.36 * locked,
       -4.65 - 12.6 * podium,
     );
-    label.style.opacity = scan.opacity;
-    label.querySelector("strong").textContent = String(
-      Math.round(floor),
-    ).padStart(2, "0");
+    label.style.opacity = highlight;
+    const reading = String(Math.round(floor)).padStart(2, "0");
+    if (floorNumber.textContent !== reading) floorNumber.textContent = reading;
     reflection.offset.x = 0.2 + eye.x * 0.007;
-    veil.material.opacity = 0.45 * (1 - smooth(t, 0.375, 0.405));
+    veil.material.opacity = 0.32 * (1 - smooth(t, 0.35, 0.398));
   };
 }

@@ -227,7 +227,7 @@ try {
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
-  init(T, config, sky, build, finishes, sunset);
+  await init(T, config, sky, build, finishes, sunset);
 } catch (error) {
   console.warn("Mode statis", error);
 
@@ -235,7 +235,7 @@ try {
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
 }
-function init(T, config, sky, build, finishes, sunset) {
+async function init(T, config, sky, build, finishes, sunset) {
   const canvas = $("canvas"),
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
@@ -244,6 +244,10 @@ function init(T, config, sky, build, finishes, sunset) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMappingExposure = 0.94;
   const model = build(T, scene, config, sky, renderer, finishes(T));
+  // Start compiling while the city is built. The room and its lights must
+  // be visible here so Three.js prepares the same variants used on entry.
+  const indoorPrograms = renderer.compileAsync(scene, camera);
+  let ready = false;
   // Load independently of the first frame. Preserve the image's proportions.
   if (config.meta.portraitImage) {
     new T.TextureLoader().load(config.meta.portraitImage, (photo) => {
@@ -253,7 +257,10 @@ function init(T, config, sky, build, finishes, sunset) {
       photo.offset.set((1 - photo.repeat.x) / 2, (1 - photo.repeat.y) / 2);
       model.portrait.map.dispose();
       model.portrait.map = photo;
-      request();
+      if (ready) {
+        renderer.initTexture(photo);
+        if (model.room.visible) request();
+      }
     });
   }
   const V = (a) => new T.Vector3(...a);
@@ -272,6 +279,15 @@ function init(T, config, sky, build, finishes, sunset) {
     config.meta.floorLevel,
     sunset,
   );
+  // A tiny first pass on the hidden canvas uploads buffers and textures,
+  // including the city behind the window. No extra framebuffer is retained.
+  $(".loading span").textContent = "Menyiapkan tur kantor";
+  await indoorPrograms;
+  renderer.setSize(8, 8, false);
+  camera.position.set(0, 1.6, -16);
+  camera.lookAt(0, 1.6, 0);
+  renderer.render(scene, camera);
+  ready = true;
   const enter = flight(T, steps[0].camera);
   const curve = (points) => new T.CatmullRomCurve3(points.map(V));
   const [a, b, c, d] = steps.map((s) => s.camera);
@@ -302,6 +318,7 @@ function init(T, config, sky, build, finishes, sunset) {
     [-0.065, 0.076, -0.015],
   ].map((delta, i) => model.anchors[i].clone().add(V(delta)));
   const dots = [];
+  let lastStop = -1;
   let progress = 0,
     destination = 0,
     free = false,
@@ -363,6 +380,12 @@ function init(T, config, sky, build, finishes, sunset) {
     renderer.shadowMap.enabled = high;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
+    if (high && !model.room.visible) {
+      // Prepare the shadow-enabled variants at the toggle, before the flight.
+      model.room.visible = true;
+      renderer.compile(scene, camera);
+      model.room.visible = false;
+    }
     $("#quality span").textContent = high ? "Tinggi" : "Ringan";
     size();
   };
@@ -437,9 +460,9 @@ function init(T, config, sky, build, finishes, sunset) {
     last = now;
     const damp = (a, b) =>
       Math.abs(a - b) < 0.0003 ? b : T.MathUtils.lerp(a, b, alpha);
-    // Limit large jumps across the flight path, including touch flings.
     const next = damp(progress, destination);
-    const limit = Math.min(210, elapsed) * 0.00015;
+    // Do not jump across a window or a whole storey after a slow frame.
+    const limit = Math.min(100, elapsed) * 0.00015;
     progress =
       reduced || Math.min(progress, destination) >= entryEnd
         ? next
@@ -555,11 +578,14 @@ function init(T, config, sky, build, finishes, sunset) {
     $(".intro").style.opacity = 1 - smooth(progress, 0, 0.115);
     $(".intro").hidden = free || progress >= 0.115;
     $(".intro").inert = progress > 0.09;
-    $("#step").textContent =
-      String(index + 1).padStart(2, "0") +
-      " — " +
-      stops[index].menuLabel.toUpperCase();
-    dots.forEach((dot, j) => dot.classList.toggle("on", index === j));
+    if (index !== lastStop) {
+      $("#step").textContent =
+        String(index + 1).padStart(2, "0") +
+        " — " +
+        stops[index].menuLabel.toUpperCase();
+      dots.forEach((dot, j) => dot.classList.toggle("on", index === j));
+      lastStop = index;
+    }
     pins.forEach((pin, j) => {
       const pos = pinPositions[j].clone().project(camera);
       pin.hidden =
