@@ -15,8 +15,8 @@ const frames = [
   [0.245, [-10, -46, -118], [-5, -32, 4], 46, 12],
   [0.29, [-1, 0, -71], [-5, -3, 1], 41, 16],
   [0.33, [5, 4, -29], [-1, 1.6, -3.5], 39, 25],
-  [0.375, [1.06, 2.1, -7.2], [0.88, 1.78, -2], 46, 21],
-  [0.405, [0.83, 1.85, -3.5], [1.12, 1.77, 3.3], 53, 17],
+  [0.375, [0.84, 1.63, -7.02], [0.89, 1.63, 3.32], 48, 20],
+  [0.405, [0.83, 1.68, -3.5], [1.12, 1.71, 3.3], 53, 17],
   [0.442, [0.97, 1.84, -0.5], [1.33, 1.8, 3.32], 51, 18],
   [0.49, [1.29, 1.82, 1.15], [1.36, 1.8, 3.32], 43, 26],
   [0.51, [1.18, 1.82, 1.18], [1.36, 1.8, 3.32], 43, 26],
@@ -27,6 +27,7 @@ export const entryStops = [
   { menuLabel: "Dari udara", scrollProgress: 0 },
   { menuLabel: "Menara", scrollProgress: 0.19 },
   { menuLabel: "Lantai 28", scrollProgress: 0.31 },
+  { menuLabel: "Di Balik Kaca", scrollProgress: 0.375 },
   { menuLabel: "Bingkai", scrollProgress: 0.49 },
 ];
 
@@ -55,6 +56,14 @@ export function flight(T, lobby) {
       duration * u * (1 - u) * ((1 - u) * slope(i, j) - u * slope(i + 1, j));
     eye.set(value(1), value(2), value(3));
     target.set(value(4), value(5), value(6));
+    if (portrait) {
+      // In portrait, approach the pane sooner to crop the concrete overhangs.
+      const pane =
+        T.MathUtils.smoothstep(t, 0.33, 0.375) *
+        (1 - T.MathUtils.smoothstep(t, 0.375, 0.405));
+      eye.z += 1.44 * pane;
+      target.x += 0.84 * pane;
+    }
     return value(7) + (portrait ? value(8) : 0);
   };
 }
@@ -405,13 +414,13 @@ export function exterior(T, scene, sky, level, sunset) {
     district.visible = outside;
     model.room.visible = t > 0.285;
     model.setDistant(outside);
-    model.city.visible = !outside;
+    model.city.visible = eye.z > -8.5;
     scene.fog = outside ? haze : model.fog;
     label.hidden = t < 0.157 || t > 0.355;
     if (!outside) return;
     horizon.material.color.copy(model.city.material.color);
     // Once the facade fills the view, the streets and towers are occluded.
-    streetLevel.visible = eye.z < -6.5;
+    streetLevel.visible = !model.city.visible;
     traffic(t, seconds);
     // A level backdrop keeps the river horizontal on wide screens.
     const yaw = Math.atan2(target.x - eye.x, target.z - eye.z);
@@ -446,6 +455,6 @@ export function exterior(T, scene, sky, level, sunset) {
     const reading = String(Math.round(floor)).padStart(2, "0");
     if (floorNumber.textContent !== reading) floorNumber.textContent = reading;
     reflection.offset.x = 0.2 + eye.x * 0.007;
-    veil.material.opacity = 0.32 * (1 - smooth(t, 0.35, 0.398));
+    veil.material.opacity = 0.32 * (1 - smooth(t, 0.335, 0.38));
   };
 }

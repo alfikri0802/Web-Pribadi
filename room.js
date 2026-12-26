@@ -1,5 +1,5 @@
 import { paintDisplay, paintPhone, hitsSearch } from "./displays.js";
-import { environment } from "./materials.js";
+import { environment, parquet } from "./materials.js";
 import { shapes } from "./shapes.js";
 // Dimensions in metres. Static parts sharing geometry and finish are batched.
 export function build(T, scene, config, sky, renderer, finishes) {
@@ -30,7 +30,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
   const plain = new T.MeshStandardMaterial({ roughness: 0.52 });
   const lit = new T.MeshBasicMaterial({ toneMapped: false });
   const dark = 0x25272b,
-    oak = 0xa66440,
+    oak = 0x996443,
     gold = 0xe4b675,
     white = 0xeee4d2;
   const plane = new T.PlaneGeometry();
@@ -119,51 +119,113 @@ export function build(T, scene, config, sky, renderer, finishes) {
   const south = new T.Group();
   room.add(south);
   part(room, 0, -0.095, 0, 10, 0.14, 7, dark);
-  for (let i = 0; i < 35; i++) {
-    for (let j = 0; j < 6; j++) {
-      const x = -5 + 2 * j - (i % 3) * 0.63,
-        a = Math.max(-5, x),
-        b = Math.min(5, x + 2);
-      if (a < b)
-        part(
-          room,
-          (a + b) / 2,
-          -0.014,
-          i * 0.2 - 3.4,
-          b - a - 0.004,
-          0.028,
-          0.197,
-          [0xa87852, 0x8d5939, 0x996b47][Math.floor(rand() * 3)],
-          timber,
-        );
-    }
+  const floor = parquet(T, timber, rand);
+  part(
+    room,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0xffffff,
+    floor.material,
+    floor.geometry,
+  ).rotation.x = -Math.PI / 2;
+  // Darken the grooves and ends of the battens without a shadow map.
+  const slat = new T.BoxGeometry(1, 1, 1, 12, 4, 1);
+  const tones = [];
+  const coords = slat.attributes.position;
+  for (let i = 0; i < coords.count; i++) {
+    const edge = Math.abs(coords.getY(i));
+    const end = Math.abs(coords.getX(i));
+    const value =
+      (1 - 0.51 * Math.pow(edge * 2, 4)) * (1 - 0.57 * Math.pow(end * 2, 9));
+    tones.push(value, value, value);
   }
-  part(room, -5, 1.6, 0, 0.1, 3.2, 7, 0xb3a998, plaster);
-  part(south, 0, 1.6, 3.54, 10, 3.2, 0.07, dark);
-  for (let x = -5; x < 5; x += 0.12)
-    if (Math.abs(x + 3.2) > 0.72)
-      part(south, x, 1.6, 3.46, 0.09, 3.2, 0.09, oak, timber);
-  part(south, -3.2, 1.2, 3.45, 1.4, 2.4, 0.04, 0x88aaff, glass);
-  part(south, -2.69, 1.15, 3.36, 0.03, 0.65, 0.03, gold, metal);
-  for (const [x, z, w, n, a] of [
-    [0, -3.5, 10, 6, 0],
-    [5, 0, 7, 4, -Math.PI / 2],
+  slat.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
+  const walnutFinish = timber.clone();
+  walnutFinish.vertexColors = true;
+  walnutFinish.roughness = 0.84;
+  const walnut = [0x926441, 0x74503a, 0x9b704c, 0x7e573e];
+  const slatColor = () => walnut[Math.floor(rand() * walnut.length)];
+  part(room, -5, 1.6, 0, 0.1, 3.2, 7, 0xefe0c9, plaster);
+  part(room, -4.94, 0.056, 0, 0.05, 0.112, 7, white, plaster);
+  part(south, 0, 1.6, 3.54, 10, 3.2, 0.07, 0x291810);
+  part(south, -2.72, 1.6, 3.495, 4.55, 3.2, 0.04, 0xefe0c9, plaster);
+  for (let x = -0.44; x < 5; x += 0.106)
+    part(
+      south,
+      x,
+      1.6,
+      3.46,
+      3.2,
+      0.091,
+      0.09,
+      slatColor(),
+      walnutFinish,
+      slat,
+    ).rotation.z = Math.PI / 2;
+
+  const { width, height, centerZ } = config.layout.walls.west.entranceDoor;
+  const door = group(room, [-4.92, 0, centerZ], Math.PI / 2);
+  part(
+    door,
+    0,
+    height / 2,
+    0,
+    width + 0.12,
+    height + 0.12,
+    0.09,
+    0x492b1a,
+    timber,
+  );
+  part(door, 0, height / 2, 0.045, width, height, 0.027, 0x241814);
+  part(
+    door,
+    0,
+    height / 2,
+    0.067,
+    height - 0.024,
+    width - 0.025,
+    0.032,
+    0x815032,
+    timber,
+  ).rotation.z = Math.PI / 2;
+  part(door, -0.49, 1.04, 0.09, 0.047, 0.22, 0.018, gold, metal);
+  rod(door, [-0.49, 1.09, 0.09], [-0.49, 1.09, 0.165], 0.024, gold, metal);
+  rod(door, [-0.49, 1.09, 0.165], [-0.34, 1.09, 0.165], 0.021, gold, metal);
+  part(door, -0.79, 1.2, 0.037, 0.078, 0.106, 0.018, white);
+
+  for (const [x, z, w, posts, a] of [
+    [0, -3.5, 10, config.layout.walls.north.mullions, 0],
+    [5, 0, 7, config.layout.walls.east.mullions, -Math.PI / 2],
   ]) {
     const wall = group(room, [x, 0, z], a);
-    // The outside reflection is already drawn by the approach. Only shade
-    // the inside face here, avoiding a second full-window PBR pass.
     part(wall, 0, 1.6, 0, w, 3.2, 1, 0x86aed2, glass, plane);
-    for (let i = 0; i <= n; i++)
-      part(wall, w * (i / n - 0.5), 1.6, 0, 0.055, 3.2, 0.11, dark);
+    for (const post of posts)
+      part(wall, post, 1.6, 0, 0.054, 3.2, 0.105, 0x19191b, metal);
     for (const y of [0.075, 3.11]) part(wall, 0, y, 0, w, 0.15, 0.16, dark);
-    part(wall, 0, 0.145, 0.09, w, 0.012, 0.012, 0xffc482, lit);
+    part(wall, 0, 0.05, 0.07, w, 0.1, 0.1, white, plaster);
   }
-  part(roof, 0, 3.25, 0, 10, 0.1, 7, dark);
-  for (let i = 0; i < 55; i++)
-    part(roof, i * 0.184 - 4.96, 3.15, 0, 0.124, 0.11, 7, oak, timber);
-  for (const x of [-4.3, -1.5, 1.5, 4.3])
-    part(roof, x, 3.082, 0, 0.035, 0.02, 6.4, 0xffe6bf, lit);
-  const shelf = group(room, f.builtInShelving.position, Math.PI / 2);
+  part(roof, 0, 3.25, 0, 10, 0.1, 7, 0x25160f);
+  for (let x = -4.95; x < 5; x += 0.111)
+    part(
+      roof,
+      x,
+      3.15,
+      0,
+      7,
+      0.11,
+      0.094,
+      slatColor(),
+      walnutFinish,
+      slat,
+    ).rotation.y = Math.PI / 2;
+  for (const x of [-3.95, -1.2, 1.65, 3.98]) {
+    part(roof, x, 3.092, 0, 0.098, 0.018, 6.78, 0x483323, metal);
+    part(roof, x, 3.079, 0, 0.055, 0.012, 6.72, 0xffecd2, lit);
+  }
 
   // Reuse one atlas for the typography on all the spines.
   const titles = [
@@ -247,164 +309,143 @@ export function build(T, scene, config, sky, renderer, finishes) {
   // Warm strip lighting on the rear panels without 20 extra lights.
   const strip = texture(128, 128, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 128);
-    g.addColorStop(0, "#ffa84a99");
-    g.addColorStop(0.42, "#b660192a");
+    g.addColorStop(0, "#ffc476ef");
+    g.addColorStop(0.42, "#e581313d");
     g.addColorStop(1, "#100704a5");
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
+    const edge = c.createLinearGradient(0, 0, 128, 0);
+    edge.addColorStop(0, "#220f04aa");
+    edge.addColorStop(0.18, "#220f0400");
+    edge.addColorStop(0.82, "#220f0400");
+    edge.addColorStop(1, "#220f04aa");
+    c.fillStyle = edge;
+    c.fillRect(0, 0, 128, 128);
   });
+  strip.wrapS = T.RepeatWrapping;
+  strip.repeat.x = 4;
   const wash = new T.MeshBasicMaterial({
     map: strip,
     transparent: true,
     depthWrite: false,
     toneMapped: false,
   });
-  for (let i = 0; i < 5; i++)
-    part(
-      shelf,
-      0,
-      0.62 + i * 0.44,
-      -0.158,
-      3.95,
-      0.4,
-      1,
-      0xffffff,
-      wash,
-      plane,
-    );
-  part(shelf, 0, 1.3, -0.2, 4, 2.6, 0.08, 0x623725, timber);
-  for (let i = -2; i <= 2; i++)
-    part(shelf, i * 0.99, 1.3, 0, 0.047, 2.6, 0.5, oak, timber);
   const orbitRing = new T.TorusGeometry(0.135, 0.005, 7, 36);
-  for (let i = 0; i < 6; i++) {
-    const y = 0.4 + i * 0.44;
-    rounded(shelf, 0, y, 0, 4, 0.045, 0.5, 0.006, oak, timber);
-    part(shelf, 0, y - 0.009, 0.251, 3.99, 0.003, 0.002, gold, metal);
-    part(shelf, 0, y - 0.025, 0.21, 4, 0.012, 0.02, 0xffce76, lit);
-    if (i === 5) break;
-    for (let j = -2; j < 2; j++) {
-      if ((i + j) % 3)
-        books(
-          shelf,
-          j * 0.99 + 0.09,
-          y + 0.024,
-          0.09,
-          9 + Math.floor(rand() * 7),
-        );
-      else if (i === 2 || i === 1) {
-        const center = j + 0.5;
-        part(
-          shelf,
-          center,
-          y + 0.045,
-          0.065,
-          0.195,
-          0.041,
-          0.195,
-          dark,
-          plain,
-          cyl,
-        );
-        part(
-          shelf,
-          center,
-          y + 0.19,
-          0.065,
-          0.079,
-          0.079,
-          0.079,
-          gold,
-          metal,
-          ball,
-        );
-        for (let ring = 0; ring < 3; ring++) {
-          const o = part(
-            shelf,
-            center,
-            y + 0.19,
-            0.065,
-            1,
-            1,
-            1,
-            gold,
-            metal,
-            orbitRing,
-          );
-          o.rotation.set(ring * 0.65, 0.45 - ring * 0.46, 0);
+  const shelving = f.builtInShelving;
+  const side = group(room, shelving.position, Math.PI / 2);
+  const rear = group(room, shelving.rearPosition, Math.PI);
+  side.scale.x = shelving.size.depth / 4;
+  rear.scale.y = side.scale.y = shelving.size.height / 2.6;
+  function library(shelf, offset) {
+    part(shelf, 0, 1.3, -0.2, 4, 2.6, 0.08, 0x703f27, timber);
+    for (let i = -2; i <= 2; i++)
+      part(shelf, i * 0.99, 1.3, 0, 2.6, 0.049, 0.5, oak, timber).rotation.z =
+        Math.PI / 2;
+    for (let i = 0; i <= 5; i++) {
+      const y = 0.4 + i * 0.44;
+      rounded(shelf, 0, y, 0, 4, 0.045, 0.5, 0.006, 0x804a2a, timber);
+      part(shelf, 0, y - 0.026, 0.21, 3.94, 0.01, 0.024, 0xffda95, lit);
+      if (i === 5) break;
+      part(shelf, 0, y + 0.22, -0.158, 3.95, 0.4, 1, 0xffffff, wash, plane);
+      for (let j = -2; j < 2; j++) {
+        const bay = group(shelf, [j * 0.99 + 0.495, y + 0.024, 0.082]);
+        const decor = (i * 3 + j + 2 + offset) % 8;
+        if (i === 4 && (j === -2 || j === 0)) {
+          books(bay, -0.425, 0, 0, 7);
+        } else if (decor === 0) {
+          for (const x of [-0.2, 0.2]) {
+            part(bay, x, 0.094, 0, 0.365, 0.185, 0.25, 0x9e7653, cover);
+            part(bay, x, 0.19, 0, 0.372, 0.018, 0.258, 0xcda982, cover);
+            part(bay, x, 0.11, 0.128, 0.116, 0.041, 0.009, gold, metal);
+            part(bay, x, 0.11, 0.134, 0.096, 0.025, 0.005, white);
+          }
+        } else if (decor === 3) {
+          const award = group(bay, [-0.16, 0.168, 0], 0.11);
+          award.rotation.x = -0.13;
+          part(award, 0, 0, 0, 0.438, 0.33, 0.026, 0x442615, timber);
+          part(award, 0, 0, 0.014, 0.406, 0.301, 0.005, gold, metal);
+          part(award, 0, 0, 0.018, 0.394, 0.288, 0.005, white);
+          for (let k = 0; k < 5; k++)
+            part(
+              award,
+              0,
+              0.086 - k * 0.027,
+              0.022,
+              k === 0 ? 0.13 : 0.26,
+              k === 0 ? 0.013 : 0.004,
+              0.002,
+              0x815635,
+            );
+          part(award, 0, -0.085, 0.024, 0.063, 0.063, 0.009, gold, metal, ball);
+          books(bay, 0.138, 0, 0, 4);
+        } else if (decor === 5) {
+          part(bay, 0, 0.021, 0, 0.195, 0.041, 0.195, dark, plain, cyl);
+          part(bay, 0, 0.17, 0, 0.084, 0.084, 0.084, gold, metal, ball);
+          for (let k = 0; k < 3; k++)
+            part(bay, 0, 0.17, 0, 1, 1, 1, gold, metal, orbitRing).rotation.set(
+              k * 0.65,
+              0.45 - k * 0.46,
+              0,
+            );
+          books(bay, -0.433, 0, 0, 4);
+        } else if (decor === 2) {
+          for (let k = 0; k < 4; k++) {
+            const volume = group(
+              bay,
+              [0.158 + rand() * 0.038, 0.026 + k * 0.052, 0],
+              (rand() - 0.5) * 0.13,
+            );
+            volume.rotation.z = Math.PI / 2;
+            book(
+              volume,
+              0.052,
+              0.34 + rand() * 0.09,
+              0.218,
+              colors[(k + i + 1) % 8],
+            );
+          }
+          part(bay, -0.238, 0.13, 0, 0.207, 0.26, 0.207, white, plain, ball);
+          part(bay, -0.238, 0.25, 0, 0.084, 0.095, 0.084, white, plain, cyl);
+        } else {
+          books(bay, -0.409, 0, 0, 8 + Math.floor(rand() * 6));
         }
-      } else if (i % 2 === 0) {
-        for (let k = 0; k < 5; k++) {
-          const volume = group(
-            shelf,
-            [
-              j + 0.49 + rand() * 0.038,
-              y + 0.051 + k * 0.052,
-              0.067 + rand() * 0.02,
-            ],
-            (rand() - 0.5) * 0.13,
-          );
-          volume.rotation.z = Math.PI / 2;
-          book(
-            volume,
-            0.052,
-            0.36 + rand() * 0.092,
-            0.23,
-            colors[(k + i + 1) % 8],
-          );
-        }
-      } else {
-        part(
-          shelf,
-          j + 0.49,
-          y + 0.18,
-          0.06,
-          0.23,
-          0.3,
-          0.23,
-          i % 2 ? gold : white,
-          plain,
-          ball,
-        );
-        part(
-          shelf,
-          j + 0.49,
-          y + 0.31,
-          0.06,
-          0.1,
-          0.095,
-          0.1,
-          i % 2 ? gold : white,
-          plain,
-          cyl,
-        );
       }
     }
+    part(shelf, 0, 0.2, 0, 4, 0.4, 0.48, oak, timber);
+    for (let i = -2; i < 2; i++) {
+      rounded(
+        shelf,
+        i + 0.5,
+        0.2,
+        0.25,
+        0.984,
+        0.36,
+        0.03,
+        0.006,
+        0x824b30,
+        timber,
+      );
+      part(shelf, i + 0.5, 0.307, 0.28, 0.18, 0.011, 0.026, gold, metal);
+    }
+    shadow(shelf, 0, 0.002, 0.25, 5.3, 1.72);
   }
-  part(shelf, 0, 0.2, 0, 4, 0.4, 0.48, oak, timber);
-  light(shelf, 0, 1.6, 0.77, 1.4, 3);
-  for (let i = -2; i < 2; i++) {
-    rounded(
-      shelf,
-      i + 0.5,
-      0.2,
-      0.25,
-      0.984,
-      0.36,
-      0.03,
-      0.006,
-      0x824b30,
-      timber,
-    );
-    part(shelf, i + 0.5, 0.307, 0.28, 0.18, 0.011, 0.026, gold, metal);
+  library(side, 0);
+  library(rear, 3);
+  light(room, -3.47, 2.1, 2.02, 2.1, 3.8);
+  const cabinet = group(room, f.credenza.position, Math.PI);
+  part(cabinet, 0, 0.39, 0, 2.6, 0.77, 0.55, 0x613c26, timber);
+  part(cabinet, 0, 0.78, 0, 2.66, 0.04, 0.58, oak, timber);
+  for (let i = -1; i <= 1; i++) {
+    part(cabinet, i * 0.86, 0.42, 0.277, 0.848, 0.64, 0.025, oak, timber);
+    part(cabinet, i * 0.86, 0.651, 0.305, 0.19, 0.012, 0.03, gold, metal);
   }
-  part(room, 2, 0.4, 3.16, 2.6, 0.8, 0.55, oak, timber);
-  books(group(room, [1.54, 0.8, 3.08], Math.PI), 0, 0, 0, 9);
+  books(cabinet, -1.23, 0.8, 0.065, 8);
 
   // A matted portrait on the slatted wall directly behind the chair.
   const frame = group(south, [1.36, 1.8, 3.36], Math.PI);
   rounded(frame, 0, 0, 0, 1.02, 1.28, 0.08, 0.009, 0x30251e, timber);
   part(frame, 0, 0, 0.043, 0.965, 1.225, 0.009, gold, metal);
-  part(frame, 0, 0, 0.049, 0.932, 1.19, 0.006, 0xfff0d5);
+  part(frame, 0, 0, 0.051, 0.932, 1.19, 0.006, 0xfff0d5);
   // Keep the print free of text even if the photo is still downloading.
   const print = new T.MeshBasicMaterial({
     map: texture(480, 640, (c) => {
@@ -436,7 +477,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     }),
     toneMapped: false,
   });
-  part(frame, 0, 0, 0.053, 0.816, 1.02, 1, 0xffffff, print, plane);
+  part(frame, 0, 0, 0.056, 0.816, 1.02, 1, 0xffffff, print, plane);
   for (const x of [-0.23, 0.23])
     rod(frame, [x, 0.74, -0.03], [x, 0.74, 0.17], 0.016, gold, metal);
   rounded(frame, 0, 0.74, 0.17, 0.73, 0.05, 0.065, 0.01, gold, metal);
@@ -448,35 +489,69 @@ export function build(T, scene, config, sky, renderer, finishes) {
     roughness: 0.48,
   });
   const pot = new T.CylinderGeometry(0.2, 0.145, 0.38, 40);
-  function plant(x, y, z, s) {
-    const p = group(room, [x, y, z]);
+  light(frame, 0, 0.71, 0.31, 0.89, 0.82);
+  glow(frame, 0, 0.706, 0.109, 0.56);
+  function plant(parent, x, y, z, s, narrow = false) {
+    const p = group(parent, [x, y, z]);
     p.scale.setScalar(s);
-    part(p, 0, 0.19, 0, 1, 1, 1, 0xad9679, plaster, pot);
-    part(p, 0, 0.365, 0, 0.405, 0.022, 0.405, gold, metal, cyl);
+    part(p, 0, 0.19, 0, 1, 1, 1, 0xd4b99d, plaster, pot);
+    part(p, 0, 0.363, 0, 0.405, 0.036, 0.405, 0xb69472, plaster, cyl);
     part(p, 0, 0.381, 0, 0.376, 0.009, 0.376, 0x241910, plain, cyl);
-    for (let i = 0; i < 38; i++) {
+    const green = [0x395b29, 0x234321, 0x608139, 0x324f24];
+    for (let i = 0; i < 24; i++) {
       const a = i * 2.4,
-        h = 0.56 + rand() * 1.02,
-        r = 0.09 + rand() * 0.19;
+        t = i / 24,
+        r = 0.052 + (1 - t) * (0.06 + rand() * 0.13);
+      const h = narrow ? 0.39 : 0.49 + t * 0.83 + rand() * 0.16;
       const end = [r * Math.sin(a), h, r * Math.cos(a)];
-      rod(p, [0, 0.33, 0], end, 0.008, 0x475634);
+      if (!narrow) rod(p, [0, 0.33, 0], end, 0.012, 0x46502a);
       const l = part(
         p,
         ...end,
-        0.105 + rand() * 0.11,
-        0.25 + rand() * 0.2,
-        0.29,
-        i % 2 ? 0x527132 : 0x2d542d,
+        narrow ? 0.102 : 0.19 + rand() * 0.13,
+        narrow ? 0.48 + rand() * 0.6 : 0.39 + rand() * 0.29,
+        narrow ? 0.14 : 0.43,
+        green[i % 4],
         foliage,
         blade,
       );
-      l.rotation.set(0.6 + rand() * 0.85, a, rand() * 0.54 - 0.27, "YXZ");
+      l.rotation.set(
+        (1 - t) * (narrow ? 0.35 : 1.08) + rand() * 0.25,
+        a,
+        rand() * 0.4 - 0.2,
+        "YXZ",
+      );
     }
     shadow(p, 0, 0.004, 0, 1.1, 1);
   }
-  for (const p of f.plants) plant(...p.position, 1.25);
-  plant(4.1, 0, -3, 0.87);
-  plant(-3.8, 0, 2.95, 0.87);
+  for (const p of f.plants) {
+    const narrow = p.type === "snake_plant";
+    plant(room, ...p.position, narrow ? 0.75 : 1.1, narrow);
+  }
+  plant(room, 4.37, 0, -2.06, 0.76);
+  plant(room, 4.51, 0, -1.07, 0.62, true);
+  plant(cabinet, 1.05, 0.8, 0, 0.285);
+  for (const shelf of [side, rear]) {
+    for (const x of [-1.18, 0.8]) {
+      plant(shelf, x, 2.184, 0.1, 0.196);
+      for (let i = 0; i < 16; i++) {
+        const a = i * 0.44;
+        const l = part(
+          shelf,
+          x + 0.072 * Math.sin(a),
+          2.25 - i * 0.027,
+          0.28 + 0.028 * Math.cos(a),
+          0.092,
+          0.12,
+          0.06,
+          0x4d6d30,
+          foliage,
+          blade,
+        );
+        l.rotation.z = Math.PI + 0.86 * Math.cos(a * 4);
+      }
+    }
+  }
   const meeting = group(room, f.meetingTable.position);
   // Rolled solid edge, inset brass band and a fluted pedestal.
   const edgeProfile = [
@@ -628,14 +703,44 @@ export function build(T, scene, config, sky, renderer, finishes) {
     metal,
   );
   rod(folder, [0.08, 0.009, 0.181], [0.098, 0.009, 0.181], 0.015, gold, metal);
-  plant(-2.33, 0.74, 0.35, 0.3);
+  const tea = group(meeting, [-0.104, 0.741, -0.222], 0.15);
+  shadow(tea, 0, 0.001, 0, 0.42, 0.33);
+  const porcelain = 0xe7cda4;
+  part(tea, 0, 0.086, 0, 0.235, 0.197, 0.213, porcelain, plain, ball);
+  part(tea, 0, 0.018, 0, 0.145, 0.034, 0.145, porcelain, plain, cyl);
+  part(tea, 0, 0.167, 0, 0.158, 0.024, 0.158, porcelain, plain, cyl);
+  part(tea, 0, 0.192, 0, 0.041, 0.036, 0.041, gold, metal, ball);
+  part(
+    tea,
+    -0.112,
+    0.104,
+    0,
+    1,
+    1,
+    1,
+    porcelain,
+    plain,
+    new T.TorusGeometry(0.063, 0.012, 8, 24),
+  );
+  part(
+    tea,
+    0.131,
+    0.112,
+    0,
+    1,
+    1,
+    1,
+    porcelain,
+    plain,
+    new T.CylinderGeometry(0.017, 0.033, 0.156, 16),
+  ).rotation.z = -0.88;
   // Curved wraparound backrest and piping follow the same arc.
   const backAngle = 1.31;
   function curvePoint(a, y, r) {
     const radius = r;
     return new T.Vector3(
       radius * Math.sin(a),
-      y - 0.111 * a * a,
+      y - 0.099 * a * a,
       0.036 - radius * Math.cos(a) - 0.11 * (y - 0.59),
     );
   }
@@ -643,7 +748,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     const points = Array.from({ length: 25 }, (_, i) => {
       const a = backAngle * (i / 12 - 1);
       const p = curvePoint(a, y, r);
-      if (y < 0.7) p.y += 0.106 * a * a;
+      if (y < 0.7) p.y += 0.098 * a * a;
       return p;
     });
     return new T.TubeGeometry(
@@ -655,7 +760,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     );
   }
   const seamTop = rail(0.92, 0.299),
-    seamBottom = rail(0.612, 0.299);
+    seamBottom = rail(0.467, 0.299);
   const shell = new T.BoxGeometry(1, 1, 1, 28, 5, 2);
   const vertices = shell.attributes.position;
   for (let i = 0; i < vertices.count; i++) {
@@ -663,10 +768,10 @@ export function build(T, scene, config, sky, renderer, finishes) {
     const t = vertices.getY(i) + 0.5;
     const point = curvePoint(
       a,
-      0.613 + 0.305 * t,
+      0.467 + 0.453 * t,
       0.299 - vertices.getZ(i) * 0.064,
     );
-    point.y += 0.106 * a * a * (1 - t);
+    point.y += 0.098 * a * a * (1 - t);
     vertices.setXYZ(i, ...point.toArray());
   }
   shell.computeVertexNormals();
@@ -683,8 +788,8 @@ export function build(T, scene, config, sky, renderer, finishes) {
         );
 
     rounded(p, 0, 0.414, 0, 0.533, 0.046, 0.506, 0.022, 0x653518, timber);
-    rounded(p, 0, 0.484, 0, 0.554, 0.109, 0.513, 0.053, 0xb47349, cover);
-    part(p, 0, 0, 0, 1, 1, 1, 0x984625, cover, shell);
+    rounded(p, 0, 0.484, 0, 0.554, 0.109, 0.513, 0.053, 0xad633f, cover);
+    part(p, 0, 0, 0, 1, 1, 1, 0x884125, cover, shell);
     part(p, 0, 0, 0, 1, 1, 1, 0xe4a071, cover, seamTop);
     part(p, 0, 0, 0, 1, 1, 1, 0x593021, timber, seamBottom);
     for (const sign of [-1, 1]) {
@@ -723,53 +828,136 @@ export function build(T, scene, config, sky, renderer, finishes) {
       for (const j of [-1, 1])
         shadow(p, i * 0.23, 0.003, j * 0.22, 0.19, 0.195);
   }
-  // Twin pendants above the meeting table. Both cords terminate in a
-  // ceiling rail spanning the slats, with a brass rim and an opal diffuser.
+  // Two separate ceiling mounts and staggered brass shades.
   const [tableX, , tableZ] = f.meetingTable.position;
-  const pendants = group(roof, [tableX, 0, tableZ]);
-  rounded(pendants, 0, 3.076, 0, 0.89, 0.052, 0.13, 0.012, dark, metal);
   const bell = new T.LatheGeometry(
     [
-      [0.183, -0.003],
-      [0.185, 0.009],
-      [0.173, 0.03],
-      [0.133, 0.072],
-      [0.083, 0.102],
-      [0.05, 0.133],
-      [0.045, 0.145],
+      [0.185, 0],
+      [0.185, 0.036],
+      [0.18, 0.063],
+      [0.163, 0.093],
+      [0.125, 0.121],
+      [0.063, 0.144],
+      [0.04, 0.153],
     ].map(([r, y]) => new T.Vector2(r, y)),
-    32,
+    40,
   );
-  for (const x of [-0.315, 0.315]) {
-    part(pendants, x, 3.032, 0, 0.066, 0.05, 0.066, gold, metal, cyl);
-    rod(pendants, [x, 3.03, 0], [x, 2.326, 0], 0.02, dark);
-    part(pendants, x, 2.304, 0, 0.078, 0.108, 0.078, gold, metal, cyl);
-    part(pendants, x, 2.12, 0, 1, 1, 1, 0x373335, metal, bell);
-    part(pendants, x, 2.115, 0, 0.37, 0.021, 0.37, gold, metal, cyl);
-    part(pendants, x, 2.1, 0, 0.341, 0.022, 0.341, 0xffe1b0, lit, cyl);
-    part(pendants, x, 2.096, 0, 0.32, 0.144, 0.32, 0xffe8bf, lit, ball);
-    glow(pendants, x, 2.045, 0, 0.72);
+  for (const [x, y] of [
+    [-0.264, 2.18],
+    [0.264, 1.95],
+  ]) {
+    const pendant = group(roof, [tableX + x, y, tableZ]);
+    const drop = 3.1 - y;
+    part(pendant, 0, drop, 0, 0.134, 0.039, 0.134, gold, metal, cyl);
+    rod(pendant, [0, drop, 0], [0, 0.15, 0], 0.012, gold, metal);
+    part(pendant, 0, 0.167, 0, 0.079, 0.062, 0.079, gold, metal, cyl);
+    part(pendant, 0, 0, 0, 1, 1, 1, gold, metal, bell);
+    part(pendant, 0, 0.003, 0, 0.374, 0.013, 0.374, 0xffce82, lit, cyl);
+    part(pendant, 0, -0.011, 0, 0.349, 0.091, 0.349, 0xffebb0, lit, ball);
+    glow(pendant, 0, -0.048, 0, 0.81);
   }
-  light(room, tableX, 1.96, tableZ, 2.8, 3.6);
-  light(room, 1.3, 2.77, 0.32, 2.3, 4);
-  shadow(room, -4.67, 0.005, -0.1, 1.95, 6);
+  light(room, tableX, 1.81, tableZ, 2.5, 3.6);
+  light(room, 1.3, 2.49, -0.61, 2.8, 3.48);
+
   shadow(room, 2, 0.005, 3.02, 4, 1.85);
 
   const desk = group(room, f.executiveDesk.position, f.executiveDesk.rotationY);
-  rounded(desk, 0, 0.71, 0, 2.2, 0.08, 0.85, 0.018, oak, timber);
-  rounded(desk, 0, 0.661, 0, 2.13, 0.025, 0.79, 0.009, dark);
-  for (const x of [-0.965, 0.965]) {
-    for (const z of [-0.32, 0.32]) {
-      rounded(desk, x, 0.35, z, 0.052, 0.627, 0.065, 0.008, 0x403d39, metal);
-      part(desk, x, 0.099, z, 0.054, 0.021, 0.067, gold, metal);
+  const { width: deskWidth, depth: deskDepth } = f.executiveDesk.size;
+  rounded(desk, 0, 0.721, 0, deskWidth, 0.058, deskDepth, 0.011, oak, timber);
+  rounded(
+    desk,
+    0,
+    0.672,
+    0,
+    deskWidth - 0.116,
+    0.048,
+    deskDepth - 0.128,
+    0.007,
+    0x57341f,
+    timber,
+  );
+  for (const x of [-1.195, 1.195])
+    for (const z of [-0.394, 0.394]) {
+      rounded(desk, x, 0.37, z, 0.076, 0.609, 0.076, 0.008, 0x71462e, timber);
+      part(desk, x, 0.05, z, 0.077, 0.05, 0.077, gold, metal);
+      shadow(desk, x, 0.028, z, 0.32, 0.32);
     }
-    rounded(desk, x, 0.05, 0, 0.062, 0.045, 0.75, 0.01, dark);
-    rounded(desk, x, 0.626, 0, 0.075, 0.055, 0.762, 0.01, dark);
-    shadow(desk, x, 0.027, 0, 0.3, 1.2);
+  rounded(desk, 0.841, 0.503, 0, 0.57, 0.31, 0.69, 0.009, 0x7b492b, timber);
+  for (const h of [0.423, 0.571]) {
+    part(desk, 0.841, h, 0.35, 0.546, 0.138, 0.021, oak, timber);
+    part(desk, 0.841, h, 0.37, 0.15, 0.012, 0.026, gold, metal);
   }
-  part(desk, 0, 0.49, -0.33, 1.9, 0.32, 0.045, oak, timber);
-  const rug = group(room, f.executiveDesk.position, f.executiveDesk.rotationY);
-  part(rug, 0, 0.013, 0.25, 3.55, 0.024, 2.65, 0x948879, fabric);
+  plant(desk, -1.058, 0.751, 0.193, 0.205);
+  const pencils = group(desk, [0.866, 0.751, 0.134]);
+  part(pencils, 0, 0.061, 0, 0.091, 0.122, 0.091, 0x6e4632, cover, cyl);
+  part(pencils, 0, 0.122, 0, 0.093, 0.006, 0.093, gold, metal, cyl);
+  part(pencils, 0, 0.126, 0, 0.083, 0.004, 0.083, dark, plain, cyl);
+  for (let i = -2; i <= 2; i++)
+    rod(
+      pencils,
+      [i * 0.013, 0.11, 0],
+      [i * 0.024, 0.21 + 0.013 * Math.cos(i * 2), 0.02 * Math.sin(i)],
+      0.009,
+      i % 2 ? dark : gold,
+    );
+  const notes = group(desk, [1.018, 0.752, -0.25], 0.18);
+  shadow(notes, 0, -0.001, 0, 0.65, 0.42);
+  part(notes, 0, 0.006, 0, 0.39, 0.012, 0.224, 0x583327, cover);
+  for (const x of [-0.094, 0.094]) {
+    part(notes, x, 0.016, 0, 0.184, 0.014, 0.213, white);
+    for (let i = 0; i < 10; i++)
+      part(notes, x, 0.0232, i * 0.018 - 0.08, 0.155, 0.0002, 0.001, 0xc3b497);
+  }
+  rod(notes, [-0.14, 0.03, -0.054], [-0.061, 0.03, 0.061], 0.011, dark);
+  const headset = group(desk, [-1.082, 0.751, -0.167], -0.54);
+  part(headset, 0, 0.009, 0, 0.15, 0.018, 0.15, dark, plain, cyl);
+  rod(headset, [0, 0, 0], [0, 0.282, 0], 0.014, 0x78716a, metal);
+  part(
+    headset,
+    0,
+    0.17,
+    0,
+    1,
+    1,
+    1,
+    dark,
+    plain,
+    new T.TorusGeometry(0.115, 0.013, 8, 26, Math.PI),
+  );
+  for (const x of [-0.108, 0.108]) {
+    part(headset, x, 0.134, 0, 0.059, 0.138, 0.101, dark, plain, ball);
+    part(
+      headset,
+      x * 1.18,
+      0.134,
+      0,
+      0.032,
+      0.11,
+      0.082,
+      0x797574,
+      metal,
+      ball,
+    );
+  }
+  const rug = group(desk, [0, 0, 0]);
+  // Larger, uneven loops remain visible at grazing angles along the floor.
+  const weave = texture(512, 512, (c) => {
+    c.fillStyle = "#8e7258";
+    c.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 4) {
+      for (let x = -4; x < 512; x += 4) {
+        const brightness = 154 + Math.floor(rand() * 100);
+        c.fillStyle =
+          "rgb(" + brightness + "," + brightness + "," + brightness + ")";
+        c.fillRect(x + (y % 8) / 2, y, 3, 3);
+      }
+    }
+  });
+  weave.anisotropy = 4;
+  const jute = fabric.clone();
+  jute.map = weave;
+
+  part(rug, 0, 0.013, 0.25, 3.55, 0.024, 2.65, 0xffe3b4, jute);
   for (const s of [-1, 1]) {
     for (const inset of [0, 0.045]) {
       part(
@@ -780,7 +968,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
         3.4 - 2 * inset,
         0.001,
         0.012,
-        0xc7b494,
+        0x9f7953,
       );
       part(
         rug,
@@ -790,12 +978,12 @@ export function build(T, scene, config, sky, renderer, finishes) {
         0.012,
         0.001,
         2.51 - 2 * inset,
-        0xc7b494,
+        0x9f7953,
       );
     }
   }
   shadow(desk, 0, 0.028, 0, 3.5, 2);
-  shadow(desk, 0, 0.03, 0.05, 2.9, 1.46);
+
   const chair = group(room, f.officeChair.position, f.officeChair.rotationY);
   shadow(chair, 0, 0.029, 0, 1.26, 1.26);
   part(chair, 0, 0.28, 0, 0.066, 0.32, 0.066, 0xb7b3ad, metal, cyl);
@@ -968,15 +1156,15 @@ export function build(T, scene, config, sky, renderer, finishes) {
   part(cap, 0, -0.204, 0, 0.092, 0.062, 0.092, 0xfff3cd, lit, ball);
   glow(cap, 0, -0.22, 0, 0.65);
   const bulb = light(cap, 0, -0.258, 0, 1, 1.48);
-  shadow(lamp, 0, -0.008, 0, 0.44, 0.35);
+  shadow(lamp, 0, 0.002, 0, 0.44, 0.35);
   // Porcelain cup, leather pad and brass trim.
-  part(desk, 0.77, 0.818, -0.13, 0.109, 0.134, 0.109, white, plain, cyl);
-  part(desk, 0.77, 0.8855, -0.13, 0.095, 0.002, 0.095, 0x302318, plain, cyl);
+  part(desk, 0.705, 0.818, -0.175, 0.109, 0.134, 0.109, white, plain, cyl);
+  part(desk, 0.705, 0.8855, -0.175, 0.095, 0.002, 0.095, 0x302318, plain, cyl);
   part(
     desk,
-    0.833,
+    0.768,
     0.825,
-    -0.13,
+    -0.175,
     1,
     1,
     1,
@@ -984,8 +1172,8 @@ export function build(T, scene, config, sky, renderer, finishes) {
     plain,
     new T.TorusGeometry(0.033, 0.009, 8, 18),
   );
-  shadow(desk, 0.77, 0.752, -0.13, 0.29, 0.29);
-  part(desk, 0, 0.722, 0.425, 2.16, 0.004, 0.004, gold, metal);
+  shadow(desk, 0.705, 0.752, -0.175, 0.29, 0.29);
+  part(desk, 0, 0.722, 0.48, 2.56, 0.004, 0.004, gold, metal);
   rounded(desk, 0.13, 0.754, 0.13, 0.82, 0.008, 0.45, 0.003, 0x332922, cover);
   const keys = bevel(0.024, 0.011, 0.024, 0.003, 1);
   function keyboard(p, x, y, z, width) {
@@ -1138,6 +1326,26 @@ export function build(T, scene, config, sky, renderer, finishes) {
     metal,
   );
   rounded(monitor, 0, 0, -0.033, 0.263, 0.149, 0.057, 0.022, dark);
+  // Power lead feeds through a grommet, then follows the underside of the desk.
+  const lead = new T.CatmullRomCurve3([
+    V(0.076, 0, -0.059),
+    V(0.086, -0.156, -0.104),
+    V(0.068, -0.286, -0.136),
+    V(0.041, -0.332, -0.181),
+  ]);
+  part(
+    monitor,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0x181719,
+    plain,
+    new T.TubeGeometry(lead, 16, 0.005, 6, false),
+  );
+  part(monitor, 0.041, -0.329, -0.181, 0.056, 0.004, 0.056, dark, plain, cyl);
   // A separate hinge keeps the base level when the lid tilts.
   for (const sign of [-1, 1]) {
     for (let i = 0; i < 6; i++)
@@ -1153,7 +1361,11 @@ export function build(T, scene, config, sky, renderer, finishes) {
         metal,
       );
   }
-  const basePlate = group(desk, [-0.683, 0.9, 0.023], 0.06);
+  const basePlate = group(
+    desk,
+    f.interactiveLaptop.deskOffset,
+    f.interactiveLaptop.rotationY,
+  );
   for (const s of [-1, 1])
     part(
       basePlate,
@@ -1203,7 +1415,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     const display = new T.MeshBasicMaterial({ map, toneMapped: false });
     if (!small) display.userData.searchField = hitsSearch;
     part(p, 0, 0, 0.0112, w, h, 1, 0xffffff, display, plane);
-    part(p, 0, 0, -0.011, 0.994 * w, 0.989 * h, 0.004, 0x64676f, metal);
+    part(p, 0, 0, -0.011, 0.994 * w, 0.989 * h, 0.004, 0x45464b, metal);
     part(
       p,
       0,
@@ -1320,6 +1532,13 @@ export function build(T, scene, config, sky, renderer, finishes) {
   sky.wrapS = T.MirroredRepeatWrapping;
   sky.repeat.x = 2;
   sky.offset.x = 0.07;
+  // Raise the skyline on the side window while keeping the sunset
+  // above the desktop. All camera angles share one continuous panorama.
+  const skyline = city.geometry.attributes.position;
+  for (let i = 0; i < skyline.count; i++) {
+    const lift = 10 * T.MathUtils.smoothstep(skyline.getZ(i), 0, 48);
+    skyline.setY(i, skyline.getY(i) + lift);
+  }
   city.position.y = 5;
   scene.add(city);
   scene.background = new T.Color(0x181d24);
@@ -1380,7 +1599,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
       3: { width: 0.369, height: 0.23, normal: laptop.getWorldDirection(V()) },
     },
     anchors: [
-      V(-2.3, 0.83, 0.735),
+      meeting.localToWorld(V(0, 0.83, 0.135)),
       monitor.localToWorld(V(0, 0, 0.0112)),
       phone.localToWorld(V(0, 0, 0.0053)),
       laptop.localToWorld(V(0, 0, 0.0112)),
