@@ -161,7 +161,7 @@
       "menuLabel": "Meja Kerja",
       "scrollProgress": 0.68,
       "headline": "Meja Kerja Utama",
-      "description": "Pusat kerja dengan monitor ultrawide dan laptop interaktif. Klik perangkat di meja untuk membuka catatan atau proyek.",
+      "description": "Pusat kerja dengan monitor ultrawide dan laptop interaktif. Klik perangkat di meja untuk membuka Jejak & Momen atau Portofolio.",
       "camera": {
         "position": [1.73, 1.56, 0.24],
         "target": [1.55, 0.98, -0.82],
@@ -186,20 +186,20 @@
   "hotspots": [
     {
       "id": "laptop",
-      "label": "Terminal Laptop",
-      "category": "Catatan / Blog",
-      "title": "Laptop Interaktif — Terminal Arsip",
-      "subtitle": "Ketik perintah langsung di layar laptop",
-      "description": "Gunakan terminal ringkas untuk membuka profil, indeks catatan, daftar proyek, dan berpindah area ruangan.",
+      "label": "Jejak & Momen",
+      "category": "Foto / Pencapaian",
+      "title": "Jejak & Pencapaian",
+      "subtitle": "Empat momen dari perjalanan saya",
+      "description": "Pilih kategori dan buka foto untuk melihatnya dalam ukuran penuh.",
       "position": [0.97, 0.96, -0.99],
       "visibleAtWaypoints": ["03"],
-      "interactiveMode": "terminal",
+      "interactiveMode": "gallery",
       "camera": {
         "position": [0.72, 1.18, -0.22],
         "target": [0.97, 0.88, -0.99],
         "fov": 38
       },
-      "tags": ["Catatan", "Interaktif", "Terminal"]
+      "tags": ["Trading", "Esports", "Olahraga"]
     },
     {
       "id": "monitor",

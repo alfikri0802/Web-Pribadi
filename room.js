@@ -1229,9 +1229,10 @@ export function build(T, scene, config, sky, renderer, finishes) {
       0xade3da,
       lit,
     );
+    return display;
   }
   screen(monitor, 0.88, 0.36, false);
-  screen(laptop, 0.369, 0.23, true);
+  const laptopScreen = screen(laptop, 0.369, 0.23, true);
   // Retain object identity for ray picking after batching.
   room.updateMatrixWorld(true);
   function ancestor(obj, root) {
@@ -1361,6 +1362,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     city,
     fog,
     portrait: print,
+    laptopScreen,
     setDistant(value) {
       for (const { batch, full, simple } of details)
         batch.geometry = value ? simple : full;

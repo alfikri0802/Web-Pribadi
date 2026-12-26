@@ -24,6 +24,7 @@
     <link rel="preload" href="./assets/kota.webp" as="image" />
     <link rel="preload" href="./ruangan.json" as="fetch" crossorigin />
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./jejak.css" />
     <script type="importmap">
       {
         "imports": {
@@ -57,6 +58,8 @@
             <button data-id="0">Tentang Saya</button
             ><button data-id="1">Portofolio</button
             ><button data-id="2">Kontak</button>
+            <button data-id="3">Jejak &amp; Momen</button>
+            <button data-id="4">Terminal</button>
             <button id="find">Cari di Google</button>
           </div>
           <div id="places"></div>
@@ -92,7 +95,7 @@
         <button data-id="0">Tentang Saya</button>
         <button data-id="1">Portofolio</button>
         <button data-id="2">Kontak</button>
-        <button data-id="3">Terminal Laptop</button>
+        <button data-id="3">Jejak &amp; Momen</button>
       </div>
       <div id="dots"></div>
       <footer>
@@ -100,7 +103,7 @@
         ><span id="hint">Gulir untuk tur ↓</span>
       </footer>
     </main>
-    <dialog aria-labelledby="title">
+    <dialog id="panel" aria-labelledby="title">
       <button id="close" data-icon="close" aria-label="Tutup"></button>
       <h2 id="title"></h2>
       <article id="about">
@@ -221,6 +224,81 @@
         </form>
         <button id="open-gallery">Lihat Portofolio →</button>
       </article>
+    </dialog>
+    <dialog id="journey" aria-labelledby="journey-title">
+      <div class="journal">
+        <div class="journal-bar">
+          <div class="journal-width">
+            <button class="monogram" data-stop="0" aria-label="Ke beranda">
+              <b>AF</b
+              ><span>LT. 28 ·<small>Jejak &amp; Pencapaian</small></span>
+            </button>
+            <div
+              class="journal-nav"
+              role="navigation"
+              aria-label="Navigasi Jejak"
+            >
+              <button data-stop="0">Beranda</button>
+              <button data-stop="6">Ruang Kerja 3D</button>
+              <button aria-current="page">Jejak &amp; Momen</button>
+              <button data-id="0">Tentang Saya</button>
+              <button data-id="2">Kontak</button>
+            </div>
+            <button class="return-room" data-stop="6">
+              Kembali ke Ruang Kerja
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m8 11-5 5 5 5M3 16h12a6 6 0 1 0 0-12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="journal-scroll" tabindex="0" aria-label="Kartu pencapaian">
+          <div class="journal-width">
+            <div class="journal-intro">
+              <h2 id="journey-title">Jejak &amp; Pencapaian<span>.</span></h2>
+              <p>
+                Setiap langkah, kompetisi, dan momen pembelajaran yang membentuk
+                proses hari ini.
+              </p>
+              <div class="filters" role="group" aria-label="Filter kategori">
+                <button aria-pressed="true" data-filter="all">Semua</button>
+                <button aria-pressed="false" data-filter="trading">
+                  Trading &amp; Finansial
+                </button>
+                <button aria-pressed="false" data-filter="esports">
+                  Esports &amp; Kompetisi
+                </button>
+                <button aria-pressed="false" data-filter="sport">
+                  Olahraga &amp; Komunitas
+                </button>
+              </div>
+            </div>
+            <div class="moments" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+      <div class="photo-view" hidden>
+        <div
+          class="photo-stack"
+          tabindex="0"
+          aria-label="Foto pencapaian layar penuh"
+        ></div>
+        <div class="photo-tools">
+          <button class="back-photos" aria-label="Kembali ke kartu">
+            <span aria-hidden="true">←</span> Jejak &amp; Momen
+          </button>
+          <span class="photo-count"></span>
+        </div>
+        <div class="photo-bottom">
+          <div aria-live="polite">
+            <span class="photo-category"></span>
+            <h2 class="photo-title"></h2>
+          </div>
+          <button class="prev-photo" aria-label="Foto sebelumnya">↑</button>
+          <button class="next-photo" aria-label="Foto berikutnya">↓</button>
+          <p class="photo-description"></p>
+        </div>
+      </div>
     </dialog>
     <script type="module" src="./script.js"></script>
   </body>

@@ -1,4 +1,5 @@
 import { exterior, flight, entryEnd, entryStops } from "./approach.js";
+import { createJourney } from "./jejak.js";
 import { createGallery, projects } from "./gallery.js";
 const $ = (s) => document.querySelector(s);
 const pins = [...document.querySelectorAll(".pins button")];
@@ -102,7 +103,8 @@ $("#terminal form").onsubmit = (e) => {
   run(input.value.trim().toLowerCase());
   input.value = "";
 };
-const dialog = $("dialog");
+const dialog = $("#panel");
+const journey = $("#journey");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const menu = $("#areas");
 let focus = () => {},
@@ -125,13 +127,21 @@ function panel(objectId, zoom = false) {
   const id = search ? 1 : objectId;
   const article = search
     ? "google"
-    : ["about", "portfolio", "contacts", "terminal"][id];
+    : ["about", "portfolio", "contacts", "journey", "terminal"][id];
   function show() {
-    $("#title").textContent = search ? "Google" : pins[id].textContent;
+    if (article === "journey") {
+      openJourney();
+      return;
+    }
+    $("#title").textContent = search
+      ? "Google"
+      : id === 4
+        ? "Terminal"
+        : pins[id].textContent;
     document
       .querySelectorAll("article")
       .forEach((a) => (a.hidden = a.id !== article));
-    dialog.classList.toggle("console", zoom && (id === 1 || id === 3));
+    dialog.classList.toggle("console", zoom && id === 1);
     dialog.classList.toggle("phone", id === 2);
     dialog.classList.toggle("docked", id === 2 && zoom);
     dialog.classList.toggle("gallery", article === "portfolio");
@@ -142,7 +152,7 @@ function panel(objectId, zoom = false) {
       gallery.reset();
       $("#slides").focus({ preventScroll: true });
     } else if (search) $("#google input").focus({ preventScroll: true });
-    else if (id === 3) {
+    else if (article === "terminal") {
       run("clear");
       run("help");
       input.value = "";
@@ -159,10 +169,15 @@ function panel(objectId, zoom = false) {
     pending = show;
     focus(selected);
   } else {
-    closeFocus();
+    if (!journey.open) closeFocus();
     show();
   }
 }
+let navigate;
+const openJourney = createJourney(journey, reduced, (stop) => {
+  closeFocus();
+  if (stop != null) navigate?.(stop);
+});
 const gallery = createGallery($("#slides"), reduced);
 $("#find").onclick = () => panel(5);
 $("#open-search").onclick = () => panel(5, selected === 1);
@@ -181,9 +196,11 @@ dialog.onclick = (e) => {
   )
     dialog.close();
 };
-dialog.onclose = closeFocus;
+dialog.onclose = () => {
+  if (!journey.open) closeFocus();
+};
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !dialog.open) {
+  if (e.key === "Escape" && !dialog.open && !journey.open) {
     toggle(false);
     closeFocus();
   }
@@ -249,20 +266,27 @@ async function init(T, config, sky, build, finishes, sunset) {
   const indoorPrograms = renderer.compileAsync(scene, camera);
   let ready = false;
   // Load independently of the first frame. Preserve the image's proportions.
-  if (config.meta.portraitImage) {
-    new T.TextureLoader().load(config.meta.portraitImage, (photo) => {
+  function loadImage(src, material, ratio) {
+    new T.TextureLoader().load(src, (photo) => {
       photo.colorSpace = T.SRGBColorSpace;
       const aspect = photo.image.width / photo.image.height;
-      photo.repeat.set(Math.min(1, 0.8 / aspect), Math.min(1, aspect / 0.8));
+      photo.repeat.set(
+        Math.min(1, ratio / aspect),
+        Math.min(1, aspect / ratio),
+      );
       photo.offset.set((1 - photo.repeat.x) / 2, (1 - photo.repeat.y) / 2);
-      model.portrait.map.dispose();
-      model.portrait.map = photo;
+      photo.anisotropy = material.map.anisotropy;
+      material.map.dispose();
+      material.map = photo;
       if (ready) {
         renderer.initTexture(photo);
         if (model.room.visible) request();
       }
     });
   }
+  if (config.meta.portraitImage)
+    loadImage(config.meta.portraitImage, model.portrait, 0.8);
+  loadImage("./assets/jejak/layar.jpg", model.laptopScreen, 1.6);
   const V = (a) => new T.Vector3(...a);
   const steps = config.waypoints;
   const stops = [
@@ -310,7 +334,7 @@ async function init(T, config, sky, build, finishes, sunset) {
     [1.8, 1, -1.15],
     d.target,
   ]);
-  // Keep labels off the desktop titles and the laptop prompt.
+  // Keep labels off the desktop titles and the laptop gallery.
   const pinPositions = [
     [0, 0, 0],
     [0.289, 0.102, 0.084],
@@ -351,6 +375,7 @@ async function init(T, config, sky, build, finishes, sunset) {
         stops[i].scrollProgress,
     );
   }
+  navigate = go;
   stops.forEach((s, i) => {
     for (const area of ["#places", "#dots"]) {
       const button = document.createElement("button");
@@ -395,7 +420,7 @@ async function init(T, config, sky, build, finishes, sunset) {
       0,
       1,
     );
-    if (selected >= 0 && !dialog.open) closeFocus();
+    if (selected >= 0 && !dialog.open && !journey.open) closeFocus();
     request();
   }
   addEventListener("scroll", onScroll);
@@ -510,7 +535,12 @@ async function init(T, config, sky, build, finishes, sunset) {
     // Idle traffic is optional. Never keep rendering on low-power settings.
     clearTimeout(trafficTimer);
     const animateCars =
-      high && !reduced && !document.hidden && progress < 0.24 && !dialog.open;
+      high &&
+      !reduced &&
+      !document.hidden &&
+      progress < 0.24 &&
+      !dialog.open &&
+      !journey.open;
     if (animateCars && trafficLast)
       trafficTime += Math.min(150, now - trafficLast) / 1000;
     trafficLast = animateCars ? now : 0;
