@@ -2,7 +2,7 @@
 
 Portofolio Three.js r174 untuk GitHub Pages. Tur dimulai dari udara di atas kota saat senja. Menu **Lihat area** dapat digunakan selama pemuatan 3D.
 
-- Gulir atau usap untuk mendekati menara, mengikuti pemindaian lantai 28, melewati kaca, dan melihat bingkai di belakang kursi. Tombol **Masuk ke kantor** membawa pengunjung hingga bingkai. Lanjutkan menggulir untuk menjelajahi empat area dalam kantor. Tombol **Lihat area** memuat pintasan, pencarian Google, tiga suasana cahaya, mode orbit, kualitas grafis dan reset kamera.
+- Gulir atau usap untuk mendekati menara, mengikuti pemindaian lantai 28, melewati kaca, dan melihat bingkai di belakang kursi. Pilih **Lihat area → Di Balik Kaca** untuk melihat meja kerja, dinding kisi kayu dan perpustakaan dari luar jendela. Tombol **Masuk ke kantor** membawa pengunjung hingga bingkai. Lanjutkan menggulir untuk menjelajahi empat area dalam kantor. Tombol **Lihat area** memuat pintasan, pencarian Google, tiga suasana cahaya, mode orbit, kualitas grafis dan reset kamera.
 - Pilih **Tentang Saya** di area diskusi. Di meja kerja, klik monitor untuk **Portofolio**, laptop untuk **Jejak & Momen**, atau ponsel di antara mouse dan lampu untuk **Kontak**. Tutup dengan × atau Esc.
 - **Jejak & Momen** juga dapat dibuka dari **Lihat area**. Pilih kategori, lalu ketuk kartu untuk membuka foto utuh. Gulir, usap ke atas atau bawah, atau gunakan tombol panah untuk berganti foto. Kembali dengan tombol **Jejak & Momen** atau Esc. Pilih **Kembali ke Ruang Kerja** untuk melanjutkan tur.
 - Terminal di menu **Lihat area** menerima `help`, `tentang`, `proyek`, `kontak`, `tema siang`, `tema golden_hour`, `tema malam`, dan `clear`. Perintah Inggris sebelumnya tetap tersedia.
@@ -19,7 +19,7 @@ Suasana awal adalah Golden Hour. Pilih Siang atau Malam Kota di **Lihat area**. 
 | Ringan (awal) | 1 | 64 px per sisi | Bayangan kontak |
 | Tinggi | 1,5 | 256 px per sisi | Kontak dan peta bayangan PCF lembut 1024 px |
 
-Mode orbit tersedia setelah kamera mencapai Pintu Kaca. Mode Ringan menurunkan resolusi sementara saat pergerakan kamera terasa berat. Dalam mode ini, kendaraan bergerak mengikuti guliran dan render berhenti ketika kamera diam. Dalam mode Tinggi, kendaraan juga bergerak saat kamera diam di awal tur, kecuali jika tab tersembunyi, panel terbuka, atau pengunjung mengurangi gerakan di pengaturan perangkat. Tekstur bahan 512 × 512 dibuat sekali di browser, dengan data relief dan kekasaran dalam satu tekstur per bahan.
+Mode orbit tersedia setelah kamera mencapai Pintu Kaca. Mode Ringan menurunkan resolusi sementara saat pergerakan kamera terasa berat. Dalam mode ini, kendaraan bergerak mengikuti guliran dan render berhenti ketika kamera diam. Dalam mode Tinggi, kendaraan juga bergerak saat kamera diam di awal tur, kecuali jika tab tersembunyi, panel terbuka, atau pengunjung mengurangi gerakan di pengaturan perangkat. Pola parket memakai satu tekstur berulang 1024 × 1024. Tekstur bahan lain berukuran 512 × 512 dibuat sekali di browser, dengan data relief dan kekasaran dalam satu tekstur per bahan.
 
 ## GitHub Pages
 

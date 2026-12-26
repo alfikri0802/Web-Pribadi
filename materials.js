@@ -173,3 +173,76 @@ export function environment(T, renderer, scene) {
     pmrem.dispose();
   };
 }
+
+// A single tiled herringbone surface, with grain along each board.
+// Generate the tile in pairs so even the cut ends meet across its edges.
+export function parquet(T, timber, random) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 1024;
+  const c = tile.getContext("2d");
+  const tones = [
+    "#a76b45",
+    "#874e30",
+    "#915c3d",
+    "#b47d53",
+    "#965837",
+    "#996343",
+  ];
+  function board(x, y, vertical) {
+    // Wrap the origin, then duplicate any board crossing the tile boundary.
+    x = (x + 16) % 16;
+    y = (y + 16) % 16;
+    const tone = tones[Math.floor(random() * tones.length)];
+    const offset = Math.floor(random() * 380);
+    for (const dx of x > 12 ? [0, -16] : [0])
+      for (const dy of y > 12 ? [0, -16] : [0]) {
+        c.save();
+        c.translate((x + dx) * 64, (y + dy) * 64);
+        if (vertical) {
+          c.translate(64, 0);
+          c.rotate(Math.PI / 2);
+        }
+        c.drawImage(timber.map.image, 0, offset, 512, 128, 0, 0, 256, 64);
+        c.globalCompositeOperation = "multiply";
+        c.fillStyle = tone;
+        c.fillRect(0, 0, 256, 64);
+        c.globalCompositeOperation = "source-over";
+        c.fillStyle = "#30190caa";
+        c.fillRect(0, 0, 256, 1);
+        c.fillRect(0, 0, 1, 64);
+        c.fillStyle = "#ffc49155";
+        c.fillRect(0, 1, 256, 1);
+        c.restore();
+      }
+  }
+  for (let x = 0; x < 16; x++)
+    for (const y of [16 - x, 24 - x]) {
+      board(x, y, false);
+      board(x + 4, y, true);
+    }
+  const map = new T.CanvasTexture(tile);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = 4;
+  const geometry = new T.PlaneGeometry(10, 7, 40, 28);
+  const { position, uv } = geometry.attributes;
+  const shades = [];
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i);
+    const unit = Math.SQRT1_2 / 2.24;
+    uv.setXY(i, (x - y) * unit, (x + y) * unit);
+    const distance = Math.min(5 - Math.abs(x), 3.5 - Math.abs(y));
+    const ambient = 0.38 + 0.62 * T.MathUtils.smoothstep(distance, 0, 1.2);
+    shades.push(ambient, ambient, ambient);
+  }
+  geometry.setAttribute("color", new T.Float32BufferAttribute(shades, 3));
+  const material = new T.MeshStandardMaterial({
+    map,
+    bumpMap: map,
+    bumpScale: 0.003,
+    roughness: 0.38,
+    vertexColors: true,
+  });
+  return { geometry, material };
+}

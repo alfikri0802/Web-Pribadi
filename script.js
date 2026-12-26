@@ -389,7 +389,7 @@ async function init(T, config, sky, build, finishes, sunset) {
     }
   });
   $("#reset").onclick = () => go(0);
-  $("#explore").onclick = () => go(3);
+  $("#explore").onclick = () => go(entryStops.length - 1);
   $("#orbit").onclick = () => {
     toggle(false);
     orbit(!free);
@@ -561,7 +561,7 @@ async function init(T, config, sky, build, finishes, sunset) {
     }
     if (blend) {
       const anchor = model.anchors[detail];
-      let closeUp = V([-1.6, 1.38, 1.43]);
+      let closeUp = V([-1.3, 1.38, 1.43]);
       const screen = model.displays[detail];
       if (screen) {
         // Face the display along its physical normal. Project the real
