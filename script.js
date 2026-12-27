@@ -225,6 +225,8 @@ async function loadThree() {
   }
 }
 try {
+  const field = new Image();
+  field.src = "./assets/penumbra.webp";
   const skyImage = new Image();
   skyImage.src = "./assets/kota.webp";
   const sunset = new Image();
@@ -235,6 +237,7 @@ try {
     import("./room.js"),
     import("./materials.js").then(({ prepareFinishes }) => prepareFinishes()),
     skyImage.decode(),
+    field.decode().catch(() => {}),
     sunset.decode().catch(() => {}),
   ]);
   const sky = new T.Texture(skyImage);
@@ -244,7 +247,13 @@ try {
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
-  await init(T, config, sky, build, finishes, sunset);
+  const atlas = field.naturalWidth ? new T.Texture(field) : null;
+  if (atlas) {
+    atlas.flipY = false;
+    atlas.channel = 1;
+    atlas.needsUpdate = true;
+  }
+  await init(T, config, sky, build, finishes, sunset, atlas);
 } catch (error) {
   console.warn("Mode statis", error);
 
@@ -252,7 +261,7 @@ try {
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
 }
-async function init(T, config, sky, build, finishes, sunset) {
+async function init(T, config, sky, build, finishes, sunset, atlas) {
   const canvas = $("canvas"),
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
@@ -260,9 +269,10 @@ async function init(T, config, sky, build, finishes, sunset) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMappingExposure = 0.94;
-  const model = build(T, scene, config, sky, renderer, finishes(T));
+  const model = build(T, scene, config, sky, renderer, finishes(T), atlas);
   // Start compiling while the city is built. The room and its lights must
   // be visible here so Three.js prepares the same variants used on entry.
+  scene.fog = model.fog;
   const indoorPrograms = renderer.compileAsync(scene, camera);
   let ready = false;
   // Load independently of the first frame. Preserve the image's proportions.
@@ -296,17 +306,26 @@ async function init(T, config, sky, build, finishes, sunset) {
       scrollProgress: entryEnd + (1 - entryEnd) * s.scrollProgress,
     })),
   ];
+  // A 400 x 128 view of the actual office doubles as our warm-up pass.
+  // At street distance its window occupies fewer pixels than this texture.
+  $(".loading span").textContent = "Menyiapkan tur kantor";
+  await indoorPrograms;
+  const windowView = new T.WebGLRenderTarget(400, 128);
+  const windowCamera = new T.PerspectiveCamera(5.55, 400 / 128, 0.1, 120);
+  windowCamera.position.set(0, 1.6, -36.5);
+  windowCamera.lookAt(0, 1.6, 0);
+  renderer.setRenderTarget(windowView);
+  renderer.render(scene, windowCamera);
+  renderer.setRenderTarget(null);
   const updateExterior = exterior(
     T,
     scene,
     sky,
     config.meta.floorLevel,
     sunset,
+    windowView.texture,
   );
-  // A tiny first pass on the hidden canvas uploads buffers and textures,
-  // including the city behind the window. No extra framebuffer is retained.
-  $(".loading span").textContent = "Menyiapkan tur kantor";
-  await indoorPrograms;
+  // Compile the screen colour-space variants, including fog, before scrolling.
   renderer.setSize(8, 8, false);
   camera.position.set(0, 1.6, -16);
   camera.lookAt(0, 1.6, 0);
@@ -414,28 +433,33 @@ async function init(T, config, sky, build, finishes, sunset) {
     $("#quality span").textContent = high ? "Tinggi" : "Ringan";
     size();
   };
+  let scrollRange = 1;
   function onScroll() {
-    destination = clamp(
-      scrollY / (document.documentElement.scrollHeight - innerHeight),
-      0,
-      1,
-    );
+    destination = clamp(scrollY / scrollRange, 0, 1);
     if (selected >= 0 && !dialog.open && !journey.open) closeFocus();
     request();
   }
-  addEventListener("scroll", onScroll);
+  addEventListener("scroll", onScroll, { passive: true });
+  let resizeTimer;
   addEventListener("resize", () => {
-    // Keep the same waypoint when rotating a phone or resizing the window.
-    scrollTo(
-      0,
-      destination * (document.documentElement.scrollHeight - innerHeight),
-    );
-    size();
+    // Mobile browser chrome sends a stream of resize events during swipes.
+    // Let CSS stretch the current buffer and only reallocate once it settles.
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      scrollRange = Math.max(
+        1,
+        document.documentElement.scrollHeight - innerHeight,
+      );
+      scrollTo(0, destination * scrollRange);
+      size();
+    }, 120);
   });
-  // Reduce the pixel budget during motion on slower devices only.
-  // Restore the full resolution on the last frame, then stop rendering.
+  const constrained =
+    navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
+  let pixelBudget = constrained ? 320000 : 650000;
   let slowFrames = 0,
-    stalledFrames = 0;
+    fastFrames = 0;
+  let restoreTimer;
   let trafficTimer,
     trafficTime = 0,
     trafficLast = 0;
@@ -443,24 +467,26 @@ async function init(T, config, sky, build, finishes, sunset) {
     if (!document.hidden) request();
   });
   function drawingSize(moving) {
-    const limit = high ? 1.5 : 1;
-    let budget = Infinity;
-    if (moving && !high && slowFrames >= 3)
-      budget = stalledFrames >= 3 ? 150000 : 480000;
+    const budget = high ? Infinity : moving ? pixelBudget : 2100000;
     const ratio = Math.min(
       devicePixelRatio,
-      limit,
+      high ? 1.5 : 1,
       Math.sqrt(budget / (innerWidth * innerHeight)),
     );
-    if (renderer.getPixelRatio() !== ratio) {
-      renderer.setPixelRatio(ratio);
-    }
+    if (
+      renderer.getPixelRatio() !== ratio ||
+      canvas.width !== Math.floor(innerWidth * ratio) ||
+      canvas.height !== Math.floor(innerHeight * ratio)
+    )
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
   }
   function size() {
     camera.aspect = innerWidth / innerHeight;
+    scrollRange = Math.max(
+      1,
+      document.documentElement.scrollHeight - innerHeight,
+    );
     drawingSize(false);
-    renderer.setSize(innerWidth, innerHeight);
-
     onScroll();
   }
   focus = (id) => {
@@ -472,26 +498,41 @@ async function init(T, config, sky, build, finishes, sunset) {
   };
   function request() {
     if (!frame) {
-      last = performance.now();
+      last = null;
       frame = requestAnimationFrame(draw);
     }
   }
   function draw(now) {
     frame = 0;
-    const elapsed = Math.max(0, now - last);
-    const alpha = reduced ? 1 : 1 - Math.exp(-elapsed / 155);
-    if (elapsed > 36) slowFrames = Math.min(3, slowFrames + 1);
-    if (elapsed > 90) stalledFrames = Math.min(3, stalledFrames + 1);
+    const elapsed = last === null ? 16.67 : Math.max(1, now - last);
+    // Count consecutive slow animation frames, never the pause between swipes.
+    if (!high && last !== null) {
+      slowFrames = elapsed > 30 ? slowFrames + 1 : 0;
+      fastFrames = elapsed < 20 ? fastFrames + 1 : 0;
+      if (slowFrames === 3) {
+        pixelBudget = Math.max(148000, Math.floor(pixelBudget * 0.62));
+        slowFrames = 0;
+      } else if (fastFrames === 60) {
+        pixelBudget = Math.min(
+          constrained ? 320000 : 650000,
+          Math.ceil(pixelBudget * 1.25),
+        );
+        fastFrames = 0;
+      }
+    }
     last = now;
+    const dt = Math.min(elapsed, 80);
+    const alpha = reduced ? 1 : 1 - Math.exp(-dt / 130);
     const damp = (a, b) =>
-      Math.abs(a - b) < 0.0003 ? b : T.MathUtils.lerp(a, b, alpha);
+      Math.abs(a - b) < 0.00015 ? b : T.MathUtils.lerp(a, b, alpha);
     const next = damp(progress, destination);
-    // Do not jump across a window or a whole storey after a slow frame.
-    const limit = Math.min(100, elapsed) * 0.00015;
-    progress =
-      reduced || Math.min(progress, destination) >= entryEnd
-        ? next
-        : progress + clamp(next - progress, -limit, limit);
+    // Use a continuous speed cap through the lobby, in both directions.
+    // Crossing the threshold used to remove the cap in a single frame.
+    const speed = 0.00015 + 0.00013 * smooth(progress, 0.57, 0.68);
+    const limit = dt * speed;
+    progress = reduced
+      ? next
+      : progress + clamp(next - progress, -limit, limit);
     const inside = clamp((progress - entryEnd) / (1 - entryEnd), 0, 1);
     blend = damp(blend, selected < 0 ? 0 : 1);
     const i = inside < 0.33 ? 0 : inside < 0.68 ? 1 : 2;
@@ -592,13 +633,26 @@ async function init(T, config, sky, build, finishes, sunset) {
     camera.lookAt(target);
     camera.fov = fov;
     camera.updateProjectionMatrix();
+    model.cull(camera, progress < 0.359);
     const moving =
       orbitX !== yaw ||
       orbitY !== pitch ||
       progress !== destination ||
       blend !== (selected < 0 ? 0 : 1);
-    drawingSize(moving);
+    clearTimeout(restoreTimer);
+    if (moving) drawingSize(true);
     renderer.render(scene, camera);
+    if (
+      !moving &&
+      !high &&
+      renderer.getPixelRatio() < Math.min(devicePixelRatio, 1)
+    ) {
+      restoreTimer = setTimeout(() => {
+        if (frame || document.hidden) return;
+        drawingSize(false);
+        renderer.render(scene, camera);
+      }, 115);
+    }
     if (pending && blend === 1) {
       const show = pending;
       pending = null;
@@ -643,9 +697,12 @@ async function init(T, config, sky, build, finishes, sunset) {
       camera,
     );
     // The closest opaque surface owns the click, even when it has no action.
-    const hit = ray.intersectObjects(model.pickable, false)[0];
+    const hit = ray.intersectObjects(
+      model.pickable.filter((mesh) => mesh.visible),
+      false,
+    )[0];
     if (!hit) return -1;
-    const id = hit.object.userData.ids[hit.instanceId ?? 0];
+    const id = hit.object.userData.ids[hit.faceIndex];
     if (id === 1 && hit.object.material.userData.searchField?.(hit.uv))
       return 5;
     return id;
@@ -676,7 +733,7 @@ async function init(T, config, sky, build, finishes, sunset) {
       if (!hoverFrame)
         hoverFrame = requestAnimationFrame(() => {
           hoverFrame = null;
-          if (!down) hover(latest);
+          if (!down && !frame && latest.pointerType !== "touch") hover(latest);
         });
     }
   };

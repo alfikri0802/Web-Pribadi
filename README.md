@@ -6,7 +6,7 @@ Portofolio Three.js r174 untuk GitHub Pages. Tur dimulai dari udara di atas kota
 - Pilih **Tentang Saya** di area diskusi. Di meja kerja, klik monitor untuk **Portofolio**, laptop untuk **Jejak & Momen**, atau ponsel di antara mouse dan lampu untuk **Kontak**. Tutup dengan × atau Esc.
 - **Jejak & Momen** juga dapat dibuka dari **Lihat area**. Pilih kategori, lalu ketuk kartu untuk membuka foto utuh. Gulir, usap ke atas atau bawah, atau gunakan tombol panah untuk berganti foto. Kembali dengan tombol **Jejak & Momen** atau Esc. Pilih **Kembali ke Ruang Kerja** untuk melanjutkan tur.
 - Terminal di menu **Lihat area** menerima `help`, `tentang`, `proyek`, `kontak`, `tema siang`, `tema golden_hour`, `tema malam`, dan `clear`. Perintah Inggris sebelumnya tetap tersedia.
-- `approach.js` mengatur menara dan gerak kamera pembuka. `district.js` membangun jalan melingkar, kendaraan, pepohonan, dan gedung sekitar dengan geometri yang dipakai bersama. `room.js` menyusun ruangan, `shapes.js` membentuk geometri, `materials.js` membuat tekstur PBR dan pencahayaan lingkungan, dan `script.js` menangani tur dan antarmuka. Posisi utama, pencahayaan dan jalur kamera mengacu pada `ruangan.json`. Identitas mengikuti konten Al Fikri di HTML. Panorama kota berada di luar kaca. Foto kantor lama hanya dipakai sebagai cadangan jika 3D gagal dimuat.
+- `approach.js` mengatur menara dan gerak kamera pembuka. `district.js` membangun jalan melingkar, kendaraan, pepohonan, dan gedung sekitar dengan geometri yang dipakai bersama. `room.js` menyusun ruangan, `static-room.js` menggabungkan objek per area dan mengatur pencahayaan mode Ringan, `shapes.js` membentuk geometri, `materials.js` membuat tekstur PBR dan pencahayaan lingkungan, dan `script.js` menangani tur dan antarmuka. Posisi utama, pencahayaan dan jalur kamera mengacu pada `ruangan.json`. Identitas mengikuti konten Al Fikri di HTML. Panorama kota berada di luar kaca. Foto kantor lama hanya dipakai sebagai cadangan jika 3D gagal dimuat.
 
 ## Tampilan dan kinerja
 
@@ -14,12 +14,14 @@ Saat halaman dibuka, pengunjung melihat pratinjau kota dari udara dan indikator 
 
 Suasana awal adalah Golden Hour. Pilih Siang atau Malam Kota di **Lihat area**. Klik kolom pencarian di monitor untuk menelusuri Google di tab baru. Pilih Portofolio untuk membuka galeri. Gunakan roda mouse, geser horizontal, atau tombol panah untuk pindah proyek.
 
-| Mode | Rasio piksel maksimum | Pantulan lingkungan PMREM | Bayangan |
+| Mode | Rasio piksel maksimum | Pantulan | Bayangan |
 | --- | --- | --- | --- |
-| Ringan (awal) | 1 | 64 px per sisi | Bayangan kontak |
-| Tinggi | 1,5 | 256 px per sisi | Kontak dan peta bayangan PCF lembut 1024 px |
+| Ringan (awal) | 1 | Mengikuti sudut kamera | Peta cahaya dan bayangan kontak |
+| Tinggi | 1,5 | PMREM 256 px per sisi | Kontak dan peta bayangan PCF lembut 1024 px |
 
-Mode orbit tersedia setelah kamera mencapai Pintu Kaca. Mode Ringan menurunkan resolusi sementara saat pergerakan kamera terasa berat. Dalam mode ini, kendaraan bergerak mengikuti guliran dan render berhenti ketika kamera diam. Dalam mode Tinggi, kendaraan juga bergerak saat kamera diam di awal tur, kecuali jika tab tersembunyi, panel terbuka, atau pengunjung mengurangi gerakan di pengaturan perangkat. Pola parket memakai satu tekstur berulang 1024 × 1024. Tekstur bahan lain berukuran 512 × 512 dibuat sekali di browser, dengan data relief dan kekasaran dalam satu tekstur per bahan.
+Dari jauh, jendela lantai 28 memakai hasil render ruangan 400 × 128 piksel. Saat kamera mendekat, tur beralih ke geometri 3D penuh. Peta cahaya `assets/penumbra.webp` menyimpan bayangan sekitar, cahaya lampu dan paparan matahari pada permukaan tetap. Jika posisi furnitur utama diubah, perbarui peta cahaya beserta proyeksi di `static-room.js` agar bayangan tetap sesuai.
+
+Mode orbit tersedia setelah kamera mencapai Pintu Kaca. Untuk ponsel dan laptop RAM 4 GB, gunakan **Grafis → Ringan**. Resolusi menyesuaikan beban saat kamera bergerak dan kembali tajam setelah kamera berhenti. Dalam mode ini, kendaraan bergerak mengikuti guliran dan render berhenti ketika kamera diam. Dalam mode Tinggi, kendaraan juga bergerak saat kamera diam di awal tur, kecuali jika tab tersembunyi, panel terbuka, atau pengunjung mengurangi gerakan di pengaturan perangkat. Pola parket memakai satu tekstur berulang 1024 × 1024. Tekstur bahan lain berukuran 512 × 512 dibuat sekali di browser, dengan data relief dan kekasaran dalam satu tekstur per bahan.
 
 ## GitHub Pages
 

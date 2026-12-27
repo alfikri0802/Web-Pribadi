@@ -67,17 +67,19 @@ export async function prepareFinishes() {
     (x, y) => {
       const v =
         y +
-        5 * sin(x * 0.012 + y * 0.023) +
-        2 * sin(x * 0.036 + y * 0.05) +
+        10 * sin(x * 0.012 + y * 0.023) +
+        3 * sin(x * 0.031 + y * 0.05) +
         0.25 * sin(x * 0.118);
       const pore = lines[Math.floor(v + 512) % 512] * 28 + noise() * 16;
       const ring = sin(v * 0.39 + sin(v * 0.17) * 3);
       const grain =
-        ring * 16 +
+        ring * 22 +
+        15 * sin(v * 0.095 + sin(x * 0.016)) +
+        12 * cos(v * 0.14) +
         sin(v * 2.5) * 8 +
         pore -
         29 * Math.pow(Math.max(0, ring), 8);
-      return [220 + grain, 128 + grain, 195 - grain];
+      return [213 + grain, 128 + grain, 191 - grain];
     },
     0.52,
     0.0015,
