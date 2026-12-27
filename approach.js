@@ -9,7 +9,7 @@ export const entryEnd = 0.6;
 // during the turn from the portrait to the familiar indoor camera.
 const frames = [
   // scroll, eye, look-at, vertical FOV, extra FOV on a phone
-  [tourStart, [-5, -88, -151], [-5, -45, 4], 51, 12],
+  [tourStart, [-5, -74, -162], [-5, -46, 4], 52, 10],
   [0.245, [-10, -46, -118], [-5, -32, 4], 46, 12],
   [0.29, [-1, 0, -71], [-5, -3, 1], 41, 16],
   [0.33, [5, 4, -29], [-1, 1.6, -3.5], 39, 25],
@@ -65,7 +65,7 @@ export function flight(T, lobby) {
   };
 }
 
-export function exterior(T, scene, sky, level, windowMap) {
+export function exterior(T, scene, sky, level, windowMap, facade) {
   const district = new T.Group();
   scene.add(district);
   const ground = -(level - 1) * pitch;
@@ -120,43 +120,39 @@ export function exterior(T, scene, sky, level, windowMap) {
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, color);
       });
+      mesh.matrixAutoUpdate = false;
       parent.add(mesh);
     }
     batches.clear();
   }
-  function windows(columns, rows) {
-    const texture = map(768, rows === 1 ? 160 : 768, (c) => {
-      const w = 768 / columns,
-        h = c.canvas.height / rows;
-      c.fillStyle = "#101725";
-      c.fillRect(0, 0, 768, 768);
-      for (let i = 0; i < columns; i++)
-        for (let j = 0; j < rows; j++) {
-          const x = i * w,
-            y = j * h;
-          const lit = rand() < 0.36;
-          const g = c.createLinearGradient(0, y, 0, y + h);
-          g.addColorStop(0, lit ? "#d98950" : "#102439");
-          g.addColorStop(0.19, lit ? "#ffde99" : "#355271");
-          g.addColorStop(0.23, lit ? "#b37449" : "#24364e");
-          g.addColorStop(1, lit ? "#422832" : "#675359");
-          c.globalAlpha = 0.4 + 0.6 * rand();
-          c.fillStyle = g;
-          c.fillRect(x + w * 0.035, y + h * 0.04, w * 0.94, h * 0.91);
-          c.fillStyle = lit ? "#fff0be" : "#b3cfee";
-          c.fillRect(x + w * 0.15, y + h * 0.14, w * 0.72, h * 0.026);
-          c.fillStyle = "#162437a0";
-          c.fillRect(x + w * 0.44, y, w * 0.035, h);
-          c.fillRect(x, y + h * 0.72, w * 0.75, h * 0.25);
-          if (rand() < 0.45) {
-            c.fillStyle = "#aaa5a288";
-            c.fillRect(x, y, w * 0.35, h);
-          }
+  // Sample different bays from one four-storey texture. The clones share
+  // the image and GPU allocation, only their UV transforms change.
+  const offices = facade.naturalWidth
+    ? new T.Texture(facade)
+    : map(512, 256, (c) => {
+        c.fillStyle = "#192536";
+        c.fillRect(0, 0, 512, 256);
+        for (let i = 0; i < 64; i++) {
+          c.fillStyle = rand() > 0.64 ? "#f1bf80" : "#304359";
+          c.fillRect((i % 16) * 32 + 1, Math.floor(i / 16) * 64, 30, 59);
         }
-    });
+      });
+  offices.colorSpace = T.SRGBColorSpace;
+  offices.anisotropy = 2;
+  offices.needsUpdate = true;
+  function windows(column, row, columns, rows = 1) {
+    const texture = offices.clone();
+    texture.offset.set(column / 16, row / 4);
+    texture.repeat.set(columns / 16, rows / 4);
     return finish({ map: texture, vertexColors: true });
   }
-  const glass = [windows(6, 1), windows(6, 1), windows(6, 1)];
+  const glass = [
+    windows(0, 3, 6),
+    windows(5, 1, 6),
+    windows(9, 0, 6),
+    windows(9, 1, 7),
+    windows(7, 2, 6),
+  ];
   const glow = finish();
   const rail = finish({ transparent: true, opacity: 0.29, depthWrite: false });
   // Submit street-level detail separately so it can be culled as one unit.
@@ -171,9 +167,30 @@ export function exterior(T, scene, sky, level, windowMap) {
     shade,
     finish,
     rand,
+    offices,
+    edge: glow,
   });
+  // Recess the lobby behind bronze fins and a projecting canopy.
+  const lobby = windows(0, 1, 16, 2);
+  add(-5, ground + 4, 1, 26, 8, 25, new T.Color(2.7, 2.25, 1.96), 0, lobby);
+  add(-5, ground + 8.12, 1, 27, 0.5, 26, 0xcdb997);
+  add(-5, ground + 4, -13, 17, 0.32, 8, 0xe2bc84);
+  for (const [height, z, width] of [
+    [7.8, -12, 27],
+    [3.87, -17.1, 17],
+    [0.19, -14, 24],
+  ]) {
+    add(-5, ground + height, z, width, 0.14, 0.1, 0xffdf9f, 0, glow);
+  }
+  for (let i = -8; i <= 8; i++) {
+    const x = i * 1.6 - 5;
+    add(x, ground + 4, -11.82, 0.18, 8, 0.61, 0xe7cba6);
+    if (i % 2 === 0)
+      add(x, ground + 1.8, -12.15, 0.1, 3.6, 0.08, 0xffedbb, 0, glow);
+    if (Math.abs(i) === 5) add(x, ground + 2, -16.8, 0.22, 4, 0.22, 0xffdda5);
+  }
   flush(streetLevel);
-  glass.push(windows(6, 1), windows(6, 1));
+
   // Split each storey into bays: the eastern corner of floor 28 is
   // deliberately open, exactly where the real office sits.
   const floors = level + 4,
@@ -183,9 +200,9 @@ export function exterior(T, scene, sky, level, windowMap) {
     const office = i === level - 1,
       overhang = i % 4 === 0 ? 1.7 : 1;
     const width = 20 + 2 * overhang;
-    add(-5, y - 0.28, 4.5, width, 0.44, 18, 0xb9b3b0);
+    add(-5, y - 0.28, 4.5, width, 0.44, 18, 0x898999);
     add(-5, y - 0.51, 4.5, width - 0.15, 0.06, 17.85, 0x655250);
-    add(-5, y - 0.12, -4.51, width, 0.065, 0.04, 0xc4a980, 0, glow);
+    add(-5, y - 0.12, -4.51, width, 0.085, 0.04, 0xffe2b0, 0, glow);
     if (!office) {
       const edge = i % 3 === 0 ? -14.68 : 4.68;
       add(edge, y + 1.6, -3.61, 0.19, 3.18, 0.08, 0xffd6a4, 0, glow);
@@ -201,9 +218,9 @@ export function exterior(T, scene, sky, level, windowMap) {
           10,
           3.2,
           16,
-          0xffffff,
+          rand() < 0.38 ? 0x8998ba : new T.Color(1.65, 1.46, 1.29),
           0,
-          glass[(i + (x === 0 ? 2 : 0)) % glass.length],
+          glass[Math.floor(rand() * glass.length)],
         );
       }
     }
@@ -219,6 +236,7 @@ export function exterior(T, scene, sky, level, windowMap) {
     }
   }
   add(-5, top - 0.28, 4.5, 23, 0.7, 18.5, 0xd2c7bc);
+  add(-5, top, -4.82, 23, 0.2, 0.14, 0xffebb8, 0, glow);
   add(-5, top + 0.97, 4.5, 17, 2.1, 12, 0xbbc9ef, 0, glass[2]);
   add(-5, top + 2.1, 4.5, 18, 0.28, 13, 0xcead89, 0, glow);
   add(-5, top + 2.6, 4.5, 14, 1, 10, 0x868084);
@@ -239,107 +257,14 @@ export function exterior(T, scene, sky, level, windowMap) {
       );
   }
   flush(district);
-  // Low podium with deep vertical bronze fins and a lit entrance.
-  add(-5, ground + 4, 4.5, 44, 8, 32, 0xffffff, 0, glass[1]);
-  add(-5, ground + 8, 4.5, 45, 0.55, 33, 0xcfb693);
-  add(-5, ground + 4, -13, 13, 0.29, 8, 0xe2bc84);
-  add(-5, ground + 7.71, -12.45, 44, 0.17, 0.09, 0xffe3ab, 0, glow);
-  add(-5, ground + 3.9, -17, 13, 0.17, 0.08, 0xffdd99, 0, glow);
-  for (let i = -22; i <= 22; i++) {
-    if (i % 3 === 0)
-      add(i - 5, ground + 1.88, -11.9, 0.23, 3.7, 0.13, 0xffbf74, 0, glow);
-    add(i - 5, ground + 5.85, -12, 0.23, 4, 0.9, 0xd2ac84);
-    add(i - 5, ground + 3.78, -12, 0.22, 0.12, 0.8, 0xffc679, 0, glow);
-  }
-  // Speckled leaf clusters break up the outline of the trees on the avenue.
-  const canopy = shade(new T.IcosahedronGeometry(1, 1));
-  const crown = finish({
-    vertexColors: true,
-    map: map(256, 128, (c) => {
-      c.fillStyle = "#736f65";
-      c.fillRect(0, 0, 256, 128);
-      for (let i = 0; i < 5100; i++) {
-        c.fillStyle = ["#fbefc7", "#b5bda3", "#62696d", "#373c40"][i % 4];
-        const size = 1 + rand() * 4;
-        c.fillRect(rand() * 256, rand() * 128, size, size * 0.76);
-      }
-    }),
+  const haze = new T.Fog(0x454662, 105, 825);
+  // Street meshes and curb lighting never move relative to one another.
+  // Bake their world matrices once, leaving visibility under tour control.
+  streetLevel.updateMatrixWorld(true);
+  streetLevel.traverse((object) => {
+    object.matrixAutoUpdate = false;
+    object.matrixWorldAutoUpdate = false;
   });
-  // Planted terraces and gravel paths along the podium edges.
-  add(-5, ground + 8.32, 4.5, 44, 0.14, 32, 0x76655c);
-  for (const side of [-1, 1]) {
-    add(-5, ground + 8.52, 4.5 + side * 16, 45, 0.43, 0.46, 0xe5d6c4);
-    add(-5 + side * 22, ground + 8.52, 4.5, 0.46, 0.43, 32, 0xe5d6c4);
-    add(-5 + side * 17, ground + 8.49, 4.5, 6.5, 0.26, 27, 0x394131);
-    add(-5, ground + 8.49, 4.5 + side * 12, 24, 0.26, 3, 0x515132);
-    for (let i = 0; i < 22; i++) {
-      const r = 0.69 + rand() * 0.85;
-      add(
-        -5 + side * (16 + rand() * 2),
-        ground + 8.9,
-        -7 + i * 1.09,
-        r,
-        r,
-        r,
-        i % 2 ? 0x455632 : 0x5c642d,
-        i,
-        crown,
-        canopy,
-      );
-    }
-  }
-  for (let i = 0; i < 42; i++) {
-    const a = (i * tau) / 42;
-    if (cos(a) < -0.93) continue;
-    const x = -5 + sin(a) * 34,
-      z = 4.5 + cos(a) * 34;
-    add(x, ground + 2.5, z, 0.35, 5, 0.35, 0x594239);
-    for (let j = 0; j < 4; j++) {
-      const size = 1.4 + rand() * 0.65;
-      add(
-        x + cos(j * 1.57),
-        ground + 4.6 + rand() * 1.6,
-        z + sin(j * 1.57),
-        size,
-        size * 1.12,
-        size,
-        0x55703c,
-        a + j,
-        crown,
-        canopy,
-      );
-    }
-    add(x, ground + 0.48, z, 0.4, 0.93, 0.4, 0xffcc87, 0, glow);
-  }
-  // Amber approach lights in front of the canopy.
-  for (let i = 0; i < 24; i++) {
-    for (const side of [-1, 1]) {
-      const z = -18 - i * 5.5;
-      const x = -5 + side * 9;
-      add(x, ground + 1.51, z, 0.12, 3, 0.12, 0x453a39);
-      add(x, ground + 3.09, z, 0.42, 0.64, 0.42, 0xffdaa4, 0, glow);
-      if (i % 2 === 0) {
-        add(x + side * 4, ground + 2.6, z, 0.65, 5.2, 0.65, 0x412c2a);
-        for (let j = 0; j < 6; j++) {
-          const a = (j * tau) / 6;
-          add(
-            x + side * 4 + cos(a) * 1.1,
-            ground + 4.3 + rand() * 2.4,
-            z + sin(a) * 1.1,
-            1.4 + rand() * 0.65,
-            1.65 + rand() * 0.65,
-            1.4 + rand() * 0.65,
-            j % 2 ? 0x496333 : 0x566f47,
-            a,
-            crown,
-            canopy,
-          );
-        }
-      }
-    }
-  }
-  flush(streetLevel);
-  const haze = new T.Fog(0x535475, 75, 680);
   // Thin, feathered pools of light fall off at the mullions and edges.
   const scan = finish({
     transparent: true,
@@ -419,7 +344,7 @@ export function exterior(T, scene, sky, level, windowMap) {
     // Keep the same angular view when the camera switches clipping ranges.
     model.city.position.copy(eye);
     model.city.scale.setScalar(outside ? 720 : 60);
-    model.city.position.y += 80 * (1 - smooth(t, tourStart, 0.29));
+    model.city.position.y += 78 * (1 - smooth(t, tourStart, 0.29));
     scene.fog = outside ? haze : model.fog;
     label.hidden = t > 0.355;
     if (!outside) return;

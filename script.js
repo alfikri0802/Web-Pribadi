@@ -233,6 +233,8 @@ async function loadThree() {
 try {
   const field = new Image();
   field.src = "./assets/penumbra.webp";
+  const facade = new Image();
+  facade.src = "./assets/fasad.webp";
   const skyImage = new Image();
   skyImage.src = "./assets/panorama.webp";
   const [T, config, { build }, finishes] = await Promise.all([
@@ -241,6 +243,7 @@ try {
     import("./room.js"),
     import("./materials.js").then(({ prepareFinishes }) => prepareFinishes()),
     skyImage.decode(),
+    facade.decode().catch(() => {}),
     field.decode().catch(() => {}),
   ]);
   const sky = new T.Texture(skyImage);
@@ -256,7 +259,7 @@ try {
     atlas.channel = 1;
     atlas.needsUpdate = true;
   }
-  await init(T, config, sky, build, finishes, atlas);
+  await init(T, config, sky, build, finishes, atlas, facade);
 } catch (error) {
   console.warn("Mode statis", error);
 
@@ -264,7 +267,7 @@ try {
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
 }
-async function init(T, config, sky, build, finishes, atlas) {
+async function init(T, config, sky, build, finishes, atlas, facade) {
   const canvas = $("canvas"),
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
@@ -326,6 +329,7 @@ async function init(T, config, sky, build, finishes, atlas) {
     sky,
     config.meta.floorLevel,
     windowView.texture,
+    facade,
   );
   // Compile the screen colour-space variants, including fog, before scrolling.
   renderer.setSize(8, 8, false);
