@@ -12,7 +12,7 @@ body {
   font:
     15px Arial,
     sans-serif;
-  height: 920vh;
+  height: 764vh;
   scrollbar-width: none;
 }
 html::-webkit-scrollbar {
@@ -39,7 +39,7 @@ main {
 .static {
   height: 100vh;
 }
-.static :is(#dots, .pins, #places, nav > button, nav label, #explore) {
+.static :is(#scan, #dots, .pins, #places, nav > button, nav label, #explore) {
   display: none;
 }
 .orbit canvas {
@@ -356,11 +356,11 @@ article p,
 }
 /* The poster is the first camera view and only shows until the first render. */
 body:not(.static) main:not(.tour) {
-  background: #1b1f2a center/cover url("./assets/ruang.jpg");
+  background: #1b1f2a center/cover url("./assets/menara.jpg");
 }
 @media (orientation: portrait) {
   body:not(.static) main:not(.tour) {
-    background-image: url("./assets/ruang-ponsel.jpg");
+    background-image: url("./assets/menara-ponsel.jpg");
   }
 }
 main:not(.tour) :is(#explore, #places, nav > button, nav label, .pins),
@@ -893,7 +893,7 @@ body:has(dialog[open]) header {
   color: #ffe9b8;
 }
 #scan strong {
-  font: clamp(58px, 8vw, 120px)/1 Georgia;
+  font: min(18vh, clamp(58px, 8vw, 120px))/1 Georgia;
 }
 #scan::after {
   content: "";
@@ -904,8 +904,26 @@ body:has(dialog[open]) header {
 }
 @media (orientation: portrait) {
   #scan {
-    top: auto;
-    bottom: 12%;
+    top: 32%;
+    left: 4%;
+  }
+  .intro {
+    bottom: 11%;
+    text-shadow: 0 1px 4px #000, 0 2px 14px #000;
+  }
+  .intro h1 {
+    margin-bottom: 12px;
+  }
+}
+@media (max-height: 600px) {
+  #scan {
+    top: 30%;
+  }
+  #scan strong {
+    font-size: 13vh;
+  }
+  .intro h1 {
+    margin-bottom: 10px;
   }
 }
 @media (max-height: 520px) {

@@ -1,4 +1,4 @@
-// Streets, buildings and traffic use the same polar coordinates in metres.
+// Streets and buildings use the same polar coordinates in metres.
 const tau = Math.PI * 2;
 const rings = [46, 96, 146, 196];
 const { sin, cos } = Math;
@@ -118,49 +118,6 @@ function facade(c, rand, type) {
   }
 }
 
-// Body, cabin and running lights are batched once per carriageway.
-// Rotate the two lanes as groups instead of updating hundreds of cars.
-function cars(T, district, ground, rand, shade, finish) {
-  const meshShape = shade(new T.BoxGeometry());
-  const mat = finish({ vertexColors: true });
-  const transform = new T.Object3D();
-  return [-1, 1].map((sign) => {
-    const parts = [];
-    const paint = [0xeee9db, 0xd1d1ca, 0x363a43, 0x282731, 0x9e5640, 0x847e76];
-    for (const r of rings) {
-      const count = Math.floor((tau * r) / 13);
-      for (let i = 0; i < count; i++) {
-        if (rand() < 0.18) continue;
-        const angle = (tau * (i + rand() * 0.5)) / count;
-        const radius = r + sign * (rand() < 0.5 ? 1.8 : 5.2);
-        function part(shift, y, w, h, d, color) {
-          const x = sin(angle) * radius + cos(angle) * shift * sign;
-          const z = cos(angle) * radius - sin(angle) * shift * sign;
-          transform.position.set(x, y, z);
-          transform.rotation.y = angle;
-          transform.scale.set(w, h, d);
-          transform.updateMatrix();
-          parts.push([transform.matrix.clone(), new T.Color(color)]);
-        }
-        const color = paint[Math.floor(rand() * paint.length)];
-        part(0, 0.54, 4, 0.84, 1.78, color);
-        part(-0.15, 1.05, 2.54, 0.55, 1.6, 0x333843);
-        part(-0.22, 1.36, 1.72, 0.1, 1.5, color);
-        part(2, 0.67, 0.19, 0.23, 1.61, 0xffebc5);
-        part(-2, 0.64, 0.15, 0.24, 1.58, 0xfe4e26);
-      }
-    }
-    const mesh = new T.InstancedMesh(meshShape, mat, parts.length);
-    parts.forEach(([m, tint], i) => {
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, tint);
-    });
-    mesh.position.set(-5, ground, 4.5);
-    district.add(mesh);
-    return mesh;
-  });
-}
-
 export function buildDistrict({
   T,
   district,
@@ -251,7 +208,7 @@ export function buildDistrict({
         : (tau * (i + 0.5)) / n;
       const x = -5 + sin(a) * radius,
         z = 4.5 + cos(a) * radius;
-      // Keep the descending approach clear above the south avenue.
+      // Keep the sightline along the south avenue clear.
       if (!low && z < -165 && x > -26 && x < 125) continue;
       const w = low
         ? Math.min(23, slot * (0.72 + 0.14 * rand()))
@@ -351,9 +308,4 @@ export function buildDistrict({
       add(x, ground + 3.7, z, 0.46, 0.35, 0.46, 0xffdfaa, a, lamps);
     }
   }
-  const [inbound, outbound] = cars(T, district, ground, rand, shade, finish);
-  return (t, seconds) => {
-    inbound.rotation.y = -t * 1.8 - seconds * 0.048;
-    outbound.rotation.y = t * 2.2 + seconds * 0.056;
-  };
 }
