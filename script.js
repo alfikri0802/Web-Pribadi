@@ -1,4 +1,10 @@
-import { exterior, flight, entryEnd, entryStops } from "./approach.js";
+import {
+  exterior,
+  flight,
+  tourStart,
+  entryEnd,
+  entryStops,
+} from "./approach.js";
 import { createJourney } from "./jejak.js";
 import { createGallery, projects } from "./gallery.js";
 const $ = (s) => document.querySelector(s);
@@ -362,8 +368,8 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
   ].map((delta, i) => model.anchors[i].clone().add(V(delta)));
   const dots = [];
   let lastStop = -1;
-  let progress = 0,
-    destination = 0,
+  let progress = tourStart,
+    destination = tourStart,
     free = false,
     high = false,
     yaw = 0,
@@ -384,15 +390,16 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
     if (!free) yaw = pitch = 0;
     request();
   }
+  // Map the full scroll range to the camera path from floor 1 onward.
+  let scrollRange = 1;
+  function scrollToProgress(t) {
+    scrollTo(0, ((t - tourStart) / (1 - tourStart)) * scrollRange);
+  }
   function go(i) {
     toggle(false);
     orbit(false);
     closeFocus();
-    scrollTo(
-      0,
-      (document.documentElement.scrollHeight - innerHeight) *
-        stops[i].scrollProgress,
-    );
+    scrollToProgress(stops[i].scrollProgress);
   }
   navigate = go;
   stops.forEach((s, i) => {
@@ -433,9 +440,12 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
     $("#quality span").textContent = high ? "Tinggi" : "Ringan";
     size();
   };
-  let scrollRange = 1;
   function onScroll() {
-    destination = clamp(scrollY / scrollRange, 0, 1);
+    destination = T.MathUtils.lerp(
+      tourStart,
+      1,
+      clamp(scrollY / scrollRange, 0, 1),
+    );
     if (selected >= 0 && !dialog.open && !journey.open) closeFocus();
     request();
   }
@@ -450,7 +460,7 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
         1,
         document.documentElement.scrollHeight - innerHeight,
       );
-      scrollTo(0, destination * scrollRange);
+      scrollToProgress(destination);
       size();
     }, 120);
   });
@@ -460,9 +470,6 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
   let slowFrames = 0,
     fastFrames = 0;
   let restoreTimer;
-  let trafficTimer,
-    trafficTime = 0,
-    trafficLast = 0;
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) request();
   });
@@ -573,19 +580,7 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
     if (free && !indoor) orbit(false);
     $("#orbit").disabled = !indoor;
     const wasVisible = model.room.visible;
-    // Idle traffic is optional. Never keep rendering on low-power settings.
-    clearTimeout(trafficTimer);
-    const animateCars =
-      high &&
-      !reduced &&
-      !document.hidden &&
-      progress < 0.24 &&
-      !dialog.open &&
-      !journey.open;
-    if (animateCars && trafficLast)
-      trafficTime += Math.min(150, now - trafficLast) / 1000;
-    trafficLast = animateCars ? now : 0;
-    updateExterior(progress, eye, target, model, camera, trafficTime);
+    updateExterior(progress, eye, target, model, camera);
     if (high && model.room.visible && !wasVisible)
       renderer.shadowMap.needsUpdate = true;
     orbitX = damp(orbitX, yaw);
@@ -659,9 +654,10 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
       show();
     }
     $("main").classList.add("tour");
-    $(".intro").style.opacity = 1 - smooth(progress, 0, 0.115);
-    $(".intro").hidden = free || progress >= 0.115;
-    $(".intro").inert = progress > 0.09;
+    const opening = progress - tourStart;
+    $(".intro").style.opacity = 1 - smooth(opening, 0, 0.06);
+    $(".intro").hidden = free || opening >= 0.06;
+    $(".intro").inert = opening > 0.045;
     if (index !== lastStop) {
       $("#step").textContent =
         String(index + 1).padStart(2, "0") +
@@ -684,7 +680,6 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
         clamp(((1 - pos.y) * innerHeight) / 2, 130, innerHeight - 80) + "px";
     });
     if (moving) frame = requestAnimationFrame(draw);
-    else if (animateCars) trafficTimer = setTimeout(request, 65);
   }
   const ray = new T.Raycaster();
   function pick(e) {

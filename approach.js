@@ -2,16 +2,14 @@ import { buildDistrict } from "./district.js";
 // Coordinates share the office's vertical origin. The north window is z = -3.5.
 const pitch = 3.7;
 const tau = Math.PI * 2;
+export const tourStart = 0.19;
 export const entryEnd = 0.6;
 
 // Timed Hermite keys keep the speed continuous, including at the pane and
 // during the turn from the portrait to the familiar indoor camera.
 const frames = [
   // scroll, eye, look-at, vertical FOV, extra FOV on a phone
-  [0, [117, 141, -277], [-6, -10, 5], 51, 12],
-  [0.075, [80, 24, -220], [-5, -45, 5], 45, 17],
-  [0.155, [7, -85, -161], [-5, -45, 4], 47, 12],
-  [0.19, [-5, -88, -151], [-5, -45, 4], 51, 12],
+  [tourStart, [-5, -88, -151], [-5, -45, 4], 51, 12],
   [0.245, [-10, -46, -118], [-5, -32, 4], 46, 12],
   [0.29, [-1, 0, -71], [-5, -3, 1], 41, 16],
   [0.33, [5, 4, -29], [-1, 1.6, -3.5], 39, 25],
@@ -24,8 +22,7 @@ const frames = [
 ];
 
 export const entryStops = [
-  { menuLabel: "Dari udara", scrollProgress: 0 },
-  { menuLabel: "Menara", scrollProgress: 0.19 },
+  { menuLabel: "Menara", scrollProgress: tourStart },
   { menuLabel: "Lantai 28", scrollProgress: 0.31 },
   { menuLabel: "Di Balik Kaca", scrollProgress: 0.375 },
   { menuLabel: "Bingkai", scrollProgress: 0.49 },
@@ -165,7 +162,7 @@ export function exterior(T, scene, sky, level, sunset, windowMap) {
   // Submit street-level detail separately so it can be culled as one unit.
   const streetLevel = new T.Group();
   district.add(streetLevel);
-  const traffic = buildDistrict({
+  buildDistrict({
     T,
     district: streetLevel,
     ground,
@@ -365,7 +362,7 @@ export function exterior(T, scene, sky, level, sunset, windowMap) {
     );
   };
   district.add(horizon);
-  const haze = new T.Fog(0xb69989, 330, 1030);
+  const haze = new T.Fog(0xb69989, 75, 1030);
   // Thin, feathered pools of light fall off at the mullions and edges.
   const scan = finish({
     transparent: true,
@@ -432,7 +429,7 @@ export function exterior(T, scene, sky, level, sunset, windowMap) {
   const label = document.querySelector("#scan");
   const floorNumber = label.querySelector("strong");
   const smooth = T.MathUtils.smoothstep;
-  return (t, eye, target, model, camera, seconds) => {
+  return (t, eye, target, model, camera) => {
     const outside = t < 0.405;
     camera.far = outside ? 1800 : 120;
     // Keep sufficient depth precision for the thin metal and glass layers.
@@ -444,29 +441,23 @@ export function exterior(T, scene, sky, level, sunset, windowMap) {
 
     model.city.visible = eye.z > -8.5;
     scene.fog = outside ? haze : model.fog;
-    label.hidden = t < 0.157 || t > 0.355;
+    label.hidden = t > 0.355;
     if (!outside) return;
     horizon.material.color.copy(model.city.material.color);
     // Once the facade fills the view, the streets and towers are occluded.
     streetLevel.visible = !model.city.visible && t < 0.37;
-    traffic(t, seconds);
     // A level backdrop keeps the river horizontal on wide screens.
     const yaw = Math.atan2(target.x - eye.x, target.z - eye.z);
     horizon.rotation.y = Math.PI + yaw;
     horizon.position.set(eye.x + 790 * sin(yaw), eye.y, eye.z + 790 * cos(yaw));
     panorama.repeat.x = 2.25;
     panorama.offset.x = 0.455 - (yaw * 2.25) / tau - panorama.repeat.x * 0.5;
-    const street = smooth(t, 0.06, 0.155) * (1 - smooth(t, 0.2, 0.3));
+    const street = 1 - smooth(t, 0.2, 0.3);
     panorama.repeat.y = (3.4 - 1.42 * street) * 1.5;
-    panorama.offset.y =
-      0.41 -
-      panorama.repeat.y * 0.5 +
-      0.172 * (1 - smooth(t, 0, 0.105)) -
-      0.12 * street;
-    haze.near = 265 - 190 * smooth(t, 0.01, 0.14);
+    panorama.offset.y = 0.41 - panorama.repeat.y * 0.5 - 0.12 * street;
     haze.far = 1020 - 340 * smooth(t, 0.07, 0.24);
-    const floor = 1 + (level - 1) * smooth(t, 0.18, 0.283);
-    const highlight = smooth(t, 0.16, 0.185) * (1 - smooth(t, 0.33, 0.364));
+    const floor = 1 + (level - 1) * smooth(t, tourStart, 0.283);
+    const highlight = 1 - smooth(t, 0.33, 0.364);
     // Settle the scan below the pendant lights instead of bleaching the glass.
     const locked = smooth(t, 0.27, 0.306);
     scan.opacity = highlight * (0.72 - 0.38 * locked);
