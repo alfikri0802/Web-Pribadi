@@ -19,6 +19,8 @@ Suasana awal adalah Golden Hour. Pilih Siang atau Malam Kota di **Lihat area**. 
 | Ringan (awal) | 1 | Mengikuti sudut kamera | Peta cahaya dan bayangan kontak |
 | Tinggi | 1,5 | PMREM 256 px per sisi | Kontak dan peta bayangan PCF lembut 1024 px |
 
+Jendela menara, lobi, dan gedung sekitar berbagi tekstur `assets/fasad.webp`. Lampu jalan memakai gradasi yang dibuat sekali, dan pohon memakai dua bidang bersilang. Kamera mengikuti jalan menuju lobi dan naik ke lantai 28. Model bangunan di belakang jalur kamera dilewati saat pembuatan kawasan.
+
 Dari jauh, jendela lantai 28 memakai hasil render ruangan 400 × 128 piksel. Saat kamera mendekat, tur beralih ke geometri 3D penuh. Peta cahaya `assets/penumbra.webp` menyimpan bayangan sekitar, cahaya lampu dan paparan matahari pada permukaan tetap. Jika posisi furnitur utama diubah, perbarui peta cahaya beserta proyeksi di `static-room.js` agar bayangan tetap sesuai.
 
 Mode orbit tersedia setelah kamera mencapai Pintu Kaca. Untuk ponsel dan laptop RAM 4 GB, gunakan **Grafis → Ringan**. Resolusi menyesuaikan beban saat kamera bergerak dan kembali tajam setelah kamera berhenti. Kedua mode berhenti merender saat kamera diam. Pola parket memakai satu tekstur berulang 1024 × 1024. Tekstur bahan lain berukuran 512 × 512 dibuat sekali di browser, dengan data relief dan kekasaran dalam satu tekstur per bahan.
