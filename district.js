@@ -83,8 +83,8 @@ function facade(c, rand, type) {
   const h = c.canvas.height / rows,
     w = c.canvas.width / columns;
   const g = c.createLinearGradient(0, 0, 0, c.canvas.height);
-  g.addColorStop(0, ["#846c5e", "#b4a59f", "#828b98", "#9e8074"][type]);
-  g.addColorStop(0.38, ["#504546", "#595361", "#45485b", "#736363"][type]);
+  g.addColorStop(0, ["#544f61", "#70647a", "#465376", "#766378"][type]);
+  g.addColorStop(0.38, ["#333348", "#33364d", "#28304a", "#3d3c52"][type]);
   g.addColorStop(1, "#181b25");
   c.fillStyle = g;
   c.fillRect(0, 0, c.canvas.width, c.canvas.height);
@@ -92,7 +92,7 @@ function facade(c, rand, type) {
     const y = j * h;
     for (let i = 0; i < columns; i++) {
       const x = i * w,
-        lit = rand() < 0.105;
+        lit = rand() < 0.2;
       c.fillStyle = lit ? "#f8c181" : "#1a1d26";
       c.globalAlpha = lit ? 0.45 + rand() * 0.55 : rand() * 0.53;
       c.fillRect(x, y, w, h);
@@ -107,11 +107,11 @@ function facade(c, rand, type) {
       c.fillRect(x, y, 0.056 * w, h);
       c.fillRect(x, y, w, h * 0.08);
       if (i % 3 === 0 && type === 1) {
-        c.fillStyle = "#c6b4a3";
+        c.fillStyle = "#837c88";
         c.fillRect(x, y, w * 0.22, h);
       }
     }
-    c.fillStyle = type === 3 ? "#c7b5aa" : "#16172588";
+    c.fillStyle = type === 3 ? "#8a8086" : "#16172588";
     c.fillRect(0, y, c.canvas.width, h * (type === 0 ? 0.29 : 0.16));
     c.fillStyle = "#f5d7bd70";
     c.fillRect(0, y + 0.025 * h, c.canvas.width, h * 0.04);
@@ -218,7 +218,7 @@ export function buildDistrict({
         ? 9 + rand() * 6
         : 20 + rand() ** 1.55 * (row === 3 ? 59 : 84);
       const type = low ? 0 : 1 + Math.floor(rand() * 3);
-      const roof = [0xfff3e5, 0xdacdcc, 0xa9a3a1, 0xe9d8c5][i % 4];
+      const roof = [0x9992a4, 0x7e7a92, 0x636583, 0x918597][i % 4];
       const rot = low ? a : (Math.round((4 * a) / Math.PI) * Math.PI) / 4;
       add(
         x,

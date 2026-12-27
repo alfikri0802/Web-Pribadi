@@ -1776,21 +1776,34 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
   const fog = new T.Fog(0x9296b2, 35, 124);
   const hemi = new T.HemisphereLight(0xcde2ff, 0xe1bca6, 1.5);
   scene.add(sun, hemi);
-  const city = new T.Mesh(
-    new T.CylinderGeometry(60, 60, 83, 96, 1, true),
-    new T.MeshBasicMaterial({ map: sky, side: T.BackSide, toneMapped: false }),
-  );
+  // A single sky dome follows the eye through the facade. Map elevation
+  // to image height once so the skyline stays level even on tall screens.
+  const dome = new T.SphereGeometry(1, 80, 40);
+  const { position: domePosition, uv: domeUV } = dome.attributes;
+  for (let i = 0; i < domeUV.count; i++) {
+    const y = domePosition.getY(i);
+    // Keep similar detail above and below the horizon, reserving more
+    // of the lower half for the buildings seen when looking down.
+    const v = y < 0 ? 0.44 * (1 + y) ** 1.8 : 1 - 0.56 * (1 - y) ** 1.42;
+    // Frame the illuminated tower between the office mullions and keep
+    // it clear of the main tower on the approach from the avenue.
+    const u = domeUV.getX(i);
+    const street = Math.max(0, Math.sin(u * 2 * Math.PI));
+    domeUV.setXY(i, u + 0.05 * street * street, v);
+  }
   sky.wrapS = T.MirroredRepeatWrapping;
   sky.repeat.x = 2;
-  sky.offset.x = 0.07;
-  // Raise the skyline on the side window while keeping the sunset
-  // above the desktop. All camera angles share one continuous panorama.
-  const skyline = city.geometry.attributes.position;
-  for (let i = 0; i < skyline.count; i++) {
-    const lift = 10 * T.MathUtils.smoothstep(skyline.getZ(i), 0, 48);
-    skyline.setY(i, skyline.getY(i) + lift);
-  }
-  city.position.y = 5;
+  sky.offset.x = -0.89;
+  const city = new T.Mesh(
+    dome,
+    new T.MeshBasicMaterial({
+      map: sky,
+      side: T.BackSide,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  city.scale.setScalar(60);
   scene.add(city);
   scene.background = new T.Color(0x181d24);
   function theme(id) {
@@ -1803,7 +1816,7 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
     hemi.intensity = preset.ambientIntensity * 1.7;
     bulb.intensity = preset.deskLampIntensity * 0.45;
     city.material.color.set(
-      { siang: 0xffffff, golden_hour: 0xffeedf, malam: 0x9aa9d5 }[id],
+      { siang: 0xffffff, golden_hour: 0xfffbfa, malam: 0x9aa9d5 }[id],
     );
     scene.background.set(preset.skyTopColor);
     scene.environmentIntensity = 0.15 + preset.ambientIntensity * 0.28;

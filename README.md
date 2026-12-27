@@ -10,7 +10,7 @@ Portofolio Three.js r174 untuk GitHub Pages. Tur dimulai di lantai 1, menghadap 
 
 ## Tampilan dan kinerja
 
-Saat halaman dibuka, pengunjung melihat pratinjau menara dari lantai 1 dan indikator pemuatan. Browser memilih satu pratinjau berdasarkan orientasi layar. Tekstur dibuat bertahap sambil memuat Three.js dan panorama `assets/kota.webp` untuk jendela serta `assets/langit.webp` untuk langit senja dan kota di kejauhan. Begitu tampilan 3D pertama siap, pratinjau menghilang tanpa jeda tambahan.
+Saat halaman dibuka, pengunjung melihat pratinjau menara dari lantai 1 dan indikator pemuatan. Browser memilih satu pratinjau berdasarkan orientasi layar. Tekstur dibuat bertahap sambil memuat Three.js dan satu panorama `assets/panorama.webp` untuk latar menara, pantulan kaca, dan pemandangan dari jendela kantor. Begitu tampilan 3D pertama siap, pratinjau menghilang tanpa jeda tambahan.
 
 Suasana awal adalah Golden Hour. Pilih Siang atau Malam Kota di **Lihat area**. Klik kolom pencarian di monitor untuk menelusuri Google di tab baru. Pilih Portofolio untuk membuka galeri. Gunakan roda mouse, geser horizontal, atau tombol panah untuk pindah proyek.
 

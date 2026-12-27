@@ -234,9 +234,7 @@ try {
   const field = new Image();
   field.src = "./assets/penumbra.webp";
   const skyImage = new Image();
-  skyImage.src = "./assets/kota.webp";
-  const sunset = new Image();
-  sunset.src = "./assets/langit.webp";
+  skyImage.src = "./assets/panorama.webp";
   const [T, config, { build }, finishes] = await Promise.all([
     loadThree(),
     fetch("./ruangan.json").then((r) => r.json()),
@@ -244,7 +242,6 @@ try {
     import("./materials.js").then(({ prepareFinishes }) => prepareFinishes()),
     skyImage.decode(),
     field.decode().catch(() => {}),
-    sunset.decode().catch(() => {}),
   ]);
   const sky = new T.Texture(skyImage);
   sky.needsUpdate = true;
@@ -259,7 +256,7 @@ try {
     atlas.channel = 1;
     atlas.needsUpdate = true;
   }
-  await init(T, config, sky, build, finishes, sunset, atlas);
+  await init(T, config, sky, build, finishes, atlas);
 } catch (error) {
   console.warn("Mode statis", error);
 
@@ -267,7 +264,7 @@ try {
   $("canvas").hidden = true;
   $("#hint").textContent = "Mode statis";
 }
-async function init(T, config, sky, build, finishes, sunset, atlas) {
+async function init(T, config, sky, build, finishes, atlas) {
   const canvas = $("canvas"),
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
@@ -328,7 +325,6 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
     scene,
     sky,
     config.meta.floorLevel,
-    sunset,
     windowView.texture,
   );
   // Compile the screen colour-space variants, including fog, before scrolling.
@@ -579,10 +575,6 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
     if (!indoor) fov = enter(progress, eye, target, mobile);
     if (free && !indoor) orbit(false);
     $("#orbit").disabled = !indoor;
-    const wasVisible = model.room.visible;
-    updateExterior(progress, eye, target, model, camera);
-    if (high && model.room.visible && !wasVisible)
-      renderer.shadowMap.needsUpdate = true;
     orbitX = damp(orbitX, yaw);
     orbitY = damp(orbitY, pitch);
     if (free || orbitX || orbitY) {
@@ -624,6 +616,10 @@ async function init(T, config, sky, build, finishes, sunset, atlas) {
       target.lerp(anchor, blend);
       fov = T.MathUtils.lerp(fov, screen ? 36 : 41, blend);
     }
+    const wasVisible = model.room.visible;
+    updateExterior(progress, eye, model, camera);
+    if (high && model.room.visible && !wasVisible)
+      renderer.shadowMap.needsUpdate = true;
     camera.position.copy(eye);
     camera.lookAt(target);
     camera.fov = fov;
