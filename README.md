@@ -6,7 +6,7 @@ Portofolio Three.js r174 untuk GitHub Pages. Tur dimulai di lantai 1, menghadap 
 - Pilih **Tentang Saya** di area diskusi. Di meja kerja, klik monitor untuk **Portofolio**, laptop untuk **Jejak & Momen**, atau ponsel di antara mouse dan lampu untuk **Kontak**. Tutup dengan × atau Esc.
 - **Jejak & Momen** juga dapat dibuka dari **Lihat area**. Pilih kategori, lalu ketuk kartu untuk membuka foto utuh. Gulir, usap ke atas atau bawah, atau gunakan tombol panah untuk berganti foto. Kembali dengan tombol **Jejak & Momen** atau Esc. Pilih **Kembali ke Ruang Kerja** untuk melanjutkan tur.
 - Terminal di menu **Lihat area** menerima `help`, `tentang`, `proyek`, `kontak`, `tema siang`, `tema golden_hour`, `tema malam`, dan `clear`. Perintah Inggris sebelumnya tetap tersedia.
-- `approach.js` mengatur menara dan gerak kamera pembuka. `district.js` membangun jalan melingkar, pepohonan, dan gedung sekitar dengan geometri yang dipakai bersama. `room.js` menyusun ruangan, `static-room.js` menggabungkan objek per area dan mengatur pencahayaan mode Ringan, `shapes.js` membentuk geometri, `materials.js` membuat tekstur PBR dan pencahayaan lingkungan, dan `script.js` menangani tur dan antarmuka. Posisi utama, pencahayaan dan jalur kamera mengacu pada `ruangan.json`. Identitas mengikuti konten Al Fikri di HTML. Panorama kota berada di luar kaca. Foto kantor lama hanya dipakai sebagai cadangan jika 3D gagal dimuat.
+- `approach.js` mengatur menara dan gerak kamera pembuka. `district.js` membangun jalan melingkar, pepohonan, dan gedung sekitar dengan geometri yang dipakai bersama. `room.js` menyusun ruangan, `static-room.js` menggabungkan objek per area dan mengatur pencahayaan mode Ringan, `shapes.js` membentuk geometri, `materials.js` membuat tekstur PBR dan pencahayaan lingkungan, dan `script.js` menangani tur dan antarmuka. Posisi utama, pencahayaan dan jalur kamera mengacu pada `ruangan.json`. Identitas mengikuti konten Alfikri di HTML. Panorama kota berada di luar kaca. Foto kantor lama hanya dipakai sebagai cadangan jika 3D gagal dimuat.
 
 ## Tampilan dan kinerja
 
@@ -35,7 +35,7 @@ Setelah PR digabung, buka **Settings → Pages → Deploy from a branch**. Pilih
 - Ubah teks profil, alamat email dan tautan WhatsApp di `index.html`. Terminal mengambil data kontak dari halaman itu.
 - Foto galeri ada di `assets/jejak/`. Judul, kategori, deskripsi, dan nama berkas ada di `jejak.js`. Setelah mengubah kartu, perbarui tampilan laptop `assets/jejak/layar.jpg` dengan tangkapan layar galeri berasio 16:10. Tur hanya memuat pratinjau ini sampai galeri dibuka.
 - Tangkapan layar tiga proyek ada di `assets/portfolio/`. Untuk mengganti gambar, unggah berkas baru ke folder itu dan sesuaikan jalur relatif `image` di `gallery.js`. Pilih gambar di galeri untuk membukanya dalam ukuran penuh.
-- Tautan unduhan CV disembunyikan hingga dokumen final siap.
+- Tombol **Unduh CV Resmi** di Tentang Saya dan Kontak memakai berkas yang sama. Ganti `assets/CV.pdf` saat memperbarui CV.
 
 ## Pemeriksaan
 

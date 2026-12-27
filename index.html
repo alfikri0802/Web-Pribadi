@@ -81,13 +81,12 @@
           </button>
         </nav>
       </header>
-      <section class="intro">
-        <h1>Web Developer &nbsp;·&nbsp; Creative Coder</h1>
+      <div class="intro">
         <div class="loading" role="status">
           <span>Memuat ruang 3D</span>
         </div>
         <button id="explore">Masuk ke kantor ↓</button>
-      </section>
+      </div>
       <div id="scan" aria-hidden="true">
         <span>Lantai</span><strong>01</strong>
       </div>
@@ -104,44 +103,96 @@
       </footer>
     </main>
     <dialog id="panel" aria-labelledby="title">
-      <button id="close" data-icon="close" aria-label="Tutup"></button>
+      <div class="panel-bar">
+        <span class="badge" data-icon="bolt">Profil Profesional</span>
+        <span class="badge" data-icon="mail">Hubungi Saya</span>
+        <button id="close" data-icon="close" aria-label="Tutup"></button>
+      </div>
       <h2 id="title"></h2>
       <article id="about">
-        <p><strong>Halo, selamat datang. Saya Al Fikri.</strong></p>
-        <p>
-          Terima kasih sudah mampir ke ruang kecil ini. Blog ini adalah tempat
-          saya berbagi cerita, catatan perjalanan, dan berbagai hal yang saya
-          pelajari sehari-hari.
+        <h2 id="about-heading">Tentang Saya — Alfikri</h2>
+        <p class="subtitle">
+          Adaptif · Disiplin Berbasis Data · Web &amp; AI Efficiency
         </p>
-        <p>
-          Saya senang menikmati proses, mengamati hal-hal kecil, dan menuangkan
-          pikiran ke dalam tulisan sederhana. Silakan jelajahi dengan santai,
-          dan jangan ragu untuk menyapa melalui bagian
-          <button class="inline" data-id="2"><strong>Kontak</strong></button>.
+        <p class="lead">
+          Pribadi yang serius, bertanggung jawab, dan fokus pada hasil. Berikut
+          adalah karakter kerja yang saya bawa beserta pengalaman nyata yang
+          membentuknya:
         </p>
-        <h3>Pengalaman proyek</h3>
-        <p>
-          Saya sudah membuat dan menjual tiga website. Untuk
-          <strong>Chinese Stars</strong>, saya menyusun galeri profil aktor dan
-          aktris Tiongkok. Di <strong>Datwon Betta</strong>, saya membuat
-          katalog ikan cupang dengan akses langsung ke WhatsApp penjual. Di
-          proyek ketiga, saya membuat katalog drama Korea yang bisa disaring
-          berdasarkan platform dan genre.
-        </p>
-        <button class="inline" data-id="1">
-          Lihat ketiga proyek di Portofolio →
-        </button>
-        <h3>Keahlian</h3>
-        <p>
-          Sejujurnya, saya sering merasa belum punya keahlian khusus. Tapi saya
-          selalu giat belajar, terutama lewat hal-hal yang saya kerjakan dan
-          saya sukai.
-        </p>
+        <section>
+          <h3 data-icon="rocket">
+            Cepat Belajar, Adaptif &amp; Berorientasi Hasil
+          </h3>
+          <em>Belajar AI untuk efisiensi kerja &amp; strategi pemasaran</em>
+          <p>
+            Dalam 2 bulan pertama, saya berhasil membangun dan menjual 4
+            website, termasuk proyek perdana katalog jual beli ikan cupang
+            (Datwon Betta) senilai Rp2,3 juta.
+          </p>
+        </section>
+        <section>
+          <h3 data-icon="shovel">Pekerja Keras, Tangguh &amp; Konsisten</h3>
+          <em>Membantu menggarap kebun &amp; sawah keluarga</em>
+          <p>
+            Terbiasa dengan kerja keras fisik, ketekunan, dan disiplin tinggi
+            dalam mengikuti proses dari awal hingga panen tanpa mudah menyerah.
+          </p>
+        </section>
+        <section>
+          <h3 data-icon="risk">
+            Disiplin Tinggi, Objektif &amp; Terukur dalam Risiko
+          </h3>
+          <em>Trading CFD berbasis data backtest</em>
+          <p>
+            Terbiasa menyusun rencana kerja berdasarkan data pengujian historis
+            dan manajemen risiko yang ketat (skrip MQL4 &amp; dashboard Excel),
+            bukan mengandalkan firasat.
+          </p>
+        </section>
+        <section>
+          <h3 data-icon="checklist">
+            Teliti, Bertanggung Jawab &amp; Tahan Tekanan
+          </h3>
+          <em>Petugas KPPS (input data Sirekap)</em>
+          <p>
+            Terbiasa menangani penginputan data penting dengan tenggat waktu
+            padat, melatih fokus tinggi dan ketenangan agar akurasi data tetap
+            terjaga.
+          </p>
+        </section>
+        <section>
+          <h3 data-icon="users">Komunikatif &amp; Mampu Memimpin Tim</h3>
+          <em>Ketua Pemuda RT</em>
+          <p>
+            Terbiasa menjembatani aspirasi warga muda, berdiskusi lintas usia,
+            dan menjaga koordinasi tim di lingkungan masyarakat.
+          </p>
+        </section>
+        <section>
+          <h3 data-icon="handshake">
+            Paham Pelayanan Pelanggan (Client-Facing)
+          </h3>
+          <em>Menjaga toko keluarga</em>
+          <p>
+            Terbiasa berinteraksi langsung dengan berbagai karakter pelanggan,
+            memahami kebutuhan mereka, dan menjaga komunikasi yang profesional.
+          </p>
+        </section>
+        <div class="panel-actions">
+          <a
+            class="download"
+            data-icon="download"
+            href="./assets/CV.pdf"
+            download="CV-Alfikri.pdf"
+            >Unduh CV Resmi</a
+          >
+          <button data-id="2" data-icon="mail">Kontak Saya</button>
+        </div>
       </article>
       <article id="terminal">
         <div id="history" aria-live="polite"></div>
         <form>
-          <label for="cmd">fikri:~$</label
+          <label for="cmd">alfikri:~$</label
           ><input
             id="cmd"
             autocomplete="off"
@@ -152,43 +203,64 @@
         </form>
         <div id="commands"></div>
       </article>
+
       <article id="contacts">
-        <div class="status" aria-hidden="true">
-          <span>17.48</span>
-          <svg viewBox="0 0 48 14">
-            <path d="M2 11V9m4 2V7m4 4V5m4 6V3M23 2h19v10H23zM45 5v4" />
-            <path fill="currentColor" d="M26 5h12v4H26z" />
-          </svg>
-        </div>
-        <div class="profile">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="17" r="9" />
-            <path d="M7 44c0-20 34-20 34 0" />
-          </svg>
-          <strong>Al Fikri</strong>
-        </div>
-        <div class="contact-list">
+        <h2 id="contacts-heading">Alfikri</h2>
+        <p class="availability">Tersedia untuk Pekerjaan / Proyek Baru</p>
+        <div class="channel">
+          <div data-icon="whatsapp">WhatsApp<strong>083870320971</strong></div>
           <a
             id="whatsapp"
             href="https://wa.me/6283870320971"
             target="_blank"
             rel="noopener noreferrer"
             data-icon="chat"
-          >
-            <span>WhatsApp<strong>083870320971</strong></span>
-          </a>
-          <a href="mailto:alfikri081002@gmail.com" data-icon="mail">
-            <span
-              >Email<strong id="email">alfikri081002@gmail.com</strong></span
-            >
-          </a>
-          <a href="https://github.com/alfikri0802" data-icon="code">
-            <span>GitHub<strong>@alfikri0802</strong></span>
-          </a>
+            >Kirim Pesan<span data-icon="external"></span
+          ></a>
         </div>
-        <button id="copy" data-icon="copy">
-          <span aria-live="polite">Salin email</span>
-        </button>
+        <div class="channel">
+          <div data-icon="mail">
+            Email<strong id="email">alfikri081002@gmail.com</strong>
+          </div>
+          <div class="email-actions">
+            <button data-copy data-icon="copy">
+              <span aria-live="polite">Salin Email</span>
+            </button>
+            <a href="mailto:alfikri081002@gmail.com" data-icon="mail"
+              >Kirim Email</a
+            >
+          </div>
+        </div>
+        <div class="channel">
+          <div data-icon="code">GitHub<strong>@alfikri0802</strong></div>
+          <a
+            id="github"
+            href="https://github.com/alfikri0802"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Kunjungi Profil<span data-icon="external"></span
+          ></a>
+        </div>
+        <div class="panel-actions">
+          <p>Atau diskusikan proyek langsung lewat saluran di atas.</p>
+          <a
+            class="download"
+            data-icon="download"
+            href="./assets/CV.pdf"
+            download="CV-Alfikri.pdf"
+            >Unduh CV Resmi</a
+          >
+          <a
+            href="https://wa.me/6283870320971"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-icon="chat"
+            >Mulai Chat WhatsApp</a
+          >
+          <button data-copy data-icon="copy">
+            <span aria-live="polite">Salin Email</span>
+          </button>
+        </div>
       </article>
       <article id="portfolio">
         <div

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Ruang Kerja LT. 28",
-    "subtitle": "Studio & Arsip Personal — DJR / Devik JR",
+    "subtitle": "Studio & Arsip Personal — Alfikri",
     "floorLevel": 28,
     "portraitImage": "./assets/potret.jpg",
     "scale": "1:50",
@@ -239,9 +239,9 @@
       "id": "rak-arsip",
       "label": "Profil & Latar",
       "category": "Profil",
-      "title": "Devik JR (DJR)",
-      "subtitle": "Analisis grafik, data, & tulisan reflektif",
-      "description": "Ruang kerja digital untuk mendokumentasikan riset chart teknikal, visualisasi data, proyek perangkat keras mandiri, dan esai bertema konsistensi.",
+      "title": "Alfikri",
+      "subtitle": "Adaptif · Disiplin Berbasis Data · Web & AI Efficiency",
+      "description": "Pribadi yang serius, bertanggung jawab, dan fokus pada hasil.",
       "position": [-4.62, 1.4, -0.1],
       "visibleAtWaypoints": ["01", "02"],
       "camera": {
@@ -285,9 +285,9 @@
     }
   ],
   "terminal": {
-    "promptPrefix": "djr@lt28:~$ ",
+    "promptPrefix": "alfikri@lt28:~$ ",
     "welcomeLines": [
-      "DJR TERMINAL v1.0 — RUANG KERJA LT. 28",
+      "ALFIKRI TERMINAL v1.0 — RUANG KERJA LT. 28",
       "Ketik 'help' untuk melihat daftar perintah."
     ],
     "commands": {
@@ -300,7 +300,7 @@
         "clear    — bersihkan layar terminal"
       ],
       "profil": [
-        "Nama/Brand : Devik JR (DJR)",
+        "Nama/Brand : Alfikri",
         "Fokus      : Analisis chart H4/H1, dashboard data Excel, skrip MQL4, dan blog 3D statis.",
         "Pendekatan : Sederhana, terstruktur, dan bisa diakses cepat dari perangkat mobile maupun laptop."
       ],

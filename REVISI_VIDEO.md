@@ -12,7 +12,7 @@
 ---
 
 ## A. Yang Dipertahankan dari Web Saat Ini
-- Identitas & konten portofolio: **Al Fikri** (`AF`), **Web Developer • Creative Coder**.
+- Identitas & konten portofolio: **Alfikri** (`AF`).
 - Tiga kategori utama: **Tentang Saya**, **Portofolio**, **Kontak**, dan tautan **Unduh CV**.
 - Suasana ruangan: **kantor kerja modern di lantai atas gedung (LT. 28)** menghadap skyline kota (tanpa elemen rumah/kamar tidur/kafe).
 
@@ -20,7 +20,7 @@
 - Hapus navbar penuh 4 item di atas (`Tentang Saya`, `Portofolio`, `Kontak`, `Unduh CV`) → pindahkan semua ke dalam satu dropdown/drawer tombol **`Lihat area ≡`** di pojok kanan atas.
 - Hapus tombol `Free Orbit` dan `Grafis: Tinggi` dari tampilan utama bawah (pindahkan ke dalam menu `Lihat area ≡` sebagai toggle opsional agar layar bersih).
 - Hapus tampilan 3 pin biru bercahaya yang muncul bersamaan di awal.
-- Hapus judul raksasa `Al Fikri.` yang menutupi jendela; ganti dengan blok tipografi editorial kecil & rapi di kiri bawah (`LT. 28`, headline ringkas, 1 tombol CTA **`Jelajahi ruang ↓`**) yang otomatis memudar saat mulai di-*scroll*.
+- Hapus judul raksasa `Alfikri.` yang menutupi jendela; ganti dengan blok tipografi editorial kecil & rapi di kiri bawah (`LT. 28`, headline ringkas, 1 tombol CTA **`Jelajahi ruang ↓`**) yang otomatis memudar saat mulai di-*scroll*.
 
 ---
 
