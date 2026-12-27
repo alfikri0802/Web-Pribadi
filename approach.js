@@ -18,7 +18,7 @@ const frames = [
   [0.375, [0.84, 1.63, -7.02], [0.89, 1.63, 3.32], 48, 20],
   [0.405, [0.83, 1.68, -3.5], [1.12, 1.71, 3.3], 53, 17],
   [0.442, [0.97, 1.84, -0.5], [1.33, 1.8, 3.32], 51, 18],
-  [0.49, [1.29, 1.82, 1.15], [1.36, 1.8, 3.32], 43, 26],
+  [0.49, [1.36, 1.8, 1.15], [1.36, 1.8, 3.32], 43, 26],
   [0.51, [1.18, 1.82, 1.18], [1.36, 1.8, 3.32], 43, 26],
   [0.555, [-1.5, 1.72, 2.08], [1.64, 1.58, 2.58], 51, 24],
 ];
@@ -68,7 +68,7 @@ export function flight(T, lobby) {
   };
 }
 
-export function exterior(T, scene, sky, level, sunset) {
+export function exterior(T, scene, sky, level, sunset, windowMap) {
   const district = new T.Group();
   scene.add(district);
   const ground = -(level - 1) * pitch;
@@ -366,30 +366,54 @@ export function exterior(T, scene, sky, level, sunset) {
   };
   district.add(horizon);
   const haze = new T.Fog(0xb69989, 330, 1030);
+  // Thin, feathered pools of light fall off at the mullions and edges.
   const scan = finish({
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    map: map(4, 128, (c) => {
+    map: map(512, 128, (c) => {
       const g = c.createLinearGradient(0, 0, 0, 128);
-      for (const [n, a] of [
+      for (const [y, a] of [
         [0, 0],
-        [0.22, 0.08],
-        [0.44, 0.5],
-        [0.49, 1],
-        [0.51, 1],
-        [0.56, 0.5],
-        [0.78, 0.08],
+        [0.29, 0.08],
+        [0.47, 0.39],
+        [0.5, 0.82],
+        [0.53, 0.39],
+        [0.71, 0.08],
         [1, 0],
       ])
-        g.addColorStop(n, "rgba(255,197,99," + a + ")");
+        g.addColorStop(y, "rgba(255,188,112," + a + ")");
       c.fillStyle = g;
-      c.fillRect(0, 0, 4, 128);
+      c.fillRect(0, 0, 512, 128);
+      c.globalCompositeOperation = "destination-in";
+      const fade = c.createLinearGradient(0, 0, 512, 0);
+      for (const [x, a] of [
+        [0, 0],
+        [0.08, 0.63],
+        [0.34, 1],
+        [0.8, 0.94],
+        [1, 0],
+      ])
+        fade.addColorStop(x, "rgba(255,255,255," + a + ")");
+      c.fillStyle = fade;
+      c.fillRect(0, 0, 512, 128);
     }),
   });
   const stripe = new T.Mesh(new T.PlaneGeometry(22.6, 7), scan);
   stripe.rotation.y = Math.PI;
   district.add(stripe);
+  const officeWindow = new T.Mesh(
+    new T.PlaneGeometry(10, 3.2),
+    finish({
+      map: windowMap,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: true,
+    }),
+  );
+  officeWindow.rotation.y = Math.PI;
+  officeWindow.position.set(0, 1.6, -3.56);
+  district.add(officeWindow);
   const reflection = sky.clone();
   reflection.repeat.set(0.45, 0.4);
   reflection.offset.set(0.21, 0.32);
@@ -403,6 +427,7 @@ export function exterior(T, scene, sky, level, sunset) {
     }),
   );
   veil.position.set(0, 1.6, -3.58);
+  veil.renderOrder = 1;
   district.add(veil);
   const label = document.querySelector("#scan");
   const floorNumber = label.querySelector("strong");
@@ -410,17 +435,20 @@ export function exterior(T, scene, sky, level, sunset) {
   return (t, eye, target, model, camera, seconds) => {
     const outside = t < 0.405;
     camera.far = outside ? 1800 : 120;
-    camera.near = t < 0.3 ? 0.35 : 0.018;
+    // Keep sufficient depth precision for the thin metal and glass layers.
+    camera.near = outside ? 0.35 - 0.332 * smooth(t, 0.35, 0.396) : 0.018;
     district.visible = outside;
-    model.room.visible = t > 0.285;
-    model.setDistant(outside);
+    officeWindow.visible = t < 0.348;
+    officeWindow.material.opacity = 1 - smooth(t, 0.338, 0.348);
+    model.room.visible = t > 0.338;
+
     model.city.visible = eye.z > -8.5;
     scene.fog = outside ? haze : model.fog;
     label.hidden = t < 0.157 || t > 0.355;
     if (!outside) return;
     horizon.material.color.copy(model.city.material.color);
     // Once the facade fills the view, the streets and towers are occluded.
-    streetLevel.visible = !model.city.visible;
+    streetLevel.visible = !model.city.visible && t < 0.37;
     traffic(t, seconds);
     // A level backdrop keeps the river horizontal on wide screens.
     const yaw = Math.atan2(target.x - eye.x, target.z - eye.z);
@@ -441,20 +469,22 @@ export function exterior(T, scene, sky, level, sunset) {
     const highlight = smooth(t, 0.16, 0.185) * (1 - smooth(t, 0.33, 0.364));
     // Settle the scan below the pendant lights instead of bleaching the glass.
     const locked = smooth(t, 0.27, 0.306);
-    scan.opacity = highlight * (1 - 0.52 * locked);
+    scan.opacity = highlight * (0.72 - 0.38 * locked);
     const podium = 1 - smooth(floor, 3, 4);
     const focus = smooth(t, 0.285, 0.342);
     stripe.scale.x = 1 + podium - 0.55 * focus;
-    stripe.scale.y = 1 - 0.63 * locked;
+    stripe.scale.y = 0.77 - 0.59 * locked;
     stripe.position.set(
       -5 + 5 * focus,
-      (floor - level) * pitch + 1.6 - 1.36 * locked,
+      (floor - level) * pitch + 1.6 - 1.49 * locked,
       -4.65 - 12.6 * podium,
     );
     label.style.opacity = highlight;
     const reading = String(Math.round(floor)).padStart(2, "0");
     if (floorNumber.textContent !== reading) floorNumber.textContent = reading;
     reflection.offset.x = 0.2 + eye.x * 0.007;
-    veil.material.opacity = 0.32 * (1 - smooth(t, 0.335, 0.38));
+    const angle = Math.abs(eye.x) / (Math.abs(eye.z + 3.5) + 1);
+    veil.material.opacity =
+      (0.24 + 0.35 * angle) * (1 - smooth(t, 0.338, 0.387));
   };
 }

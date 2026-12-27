@@ -1,8 +1,9 @@
+import { bakeMeshes, projectLight, roomLighting } from "./static-room.js";
 import { paintDisplay, paintPhone, hitsSearch } from "./displays.js";
 import { environment, parquet } from "./materials.js";
 import { shapes } from "./shapes.js";
 // Dimensions in metres. Static parts sharing geometry and finish are batched.
-export function build(T, scene, config, sky, renderer, finishes) {
+export function build(T, scene, config, sky, renderer, finishes, atlas) {
   const f = config.layout.furniture;
   const room = new T.Group(),
     roof = new T.Group();
@@ -24,8 +25,13 @@ export function build(T, scene, config, sky, renderer, finishes) {
     return map;
   }
 
+  const lighting = roomLighting(T, atlas);
   const { timber, fabric, metal, plaster, glass, cover } = finishes;
   metal.envMapIntensity = 0.62;
+  // Mirror the tile at plank joints so the grain and relief meet at the seam.
+  for (const tex of [timber.map, timber.bumpMap])
+    tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping;
+  timber.map.anisotropy = 2;
   const { bevel, leaf } = shapes(T);
   const plain = new T.MeshStandardMaterial({ roughness: 0.52 });
   const lit = new T.MeshBasicMaterial({ toneMapped: false });
@@ -35,11 +41,28 @@ export function build(T, scene, config, sky, renderer, finishes) {
     white = 0xeee4d2;
   const plane = new T.PlaneGeometry();
   function rounded(p, x, y, z, w, h, d, r, color, material = plain) {
-    return part(p, x, y, z, 1, 1, 1, color, material, bevel(w, h, d, r));
+    return part(
+      p,
+      x,
+      y,
+      z,
+      1,
+      1,
+      1,
+      color,
+      material,
+      bevel(w, h, d, r, r > 0.015 ? 2 : 1),
+    );
   }
   const cube = new T.BoxGeometry(),
-    cyl = new T.CylinderGeometry(0.5, 0.5, 1, 32),
-    ball = new T.SphereGeometry(0.5, 24, 16);
+    cyl = new T.CylinderGeometry(0.5, 0.5, 1, 16),
+    ball = new T.SphereGeometry(0.5, 14, 9);
+  const surfaces = new Map();
+  function surface(mat, name) {
+    const m = mat.clone();
+    surfaces.set(m, name);
+    return m;
+  }
   const batches = new Map();
   function group(parent, [x, y, z], angle = 0) {
     const p = new T.Group();
@@ -102,6 +125,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     p.add(o);
   }
   const shade = new T.MeshBasicMaterial({
+    opacity: atlas ? 0.53 : 1,
     map: texture(128, 128, (c) => {
       const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
       g.addColorStop(0, "#000b");
@@ -129,11 +153,11 @@ export function build(T, scene, config, sky, renderer, finishes) {
     1,
     1,
     0xffffff,
-    floor.material,
+    surface(floor.material, "floor"),
     floor.geometry,
   ).rotation.x = -Math.PI / 2;
   // Darken the grooves and ends of the battens without a shadow map.
-  const slat = new T.BoxGeometry(1, 1, 1, 12, 4, 1);
+  const slat = new T.BoxGeometry(1, 1, 1, 2, 2, 2);
   const tones = [];
   const coords = slat.attributes.position;
   for (let i = 0; i < coords.count; i++) {
@@ -146,10 +170,13 @@ export function build(T, scene, config, sky, renderer, finishes) {
   slat.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
   const walnutFinish = timber.clone();
   walnutFinish.vertexColors = true;
+  walnutFinish.userData.batten = true;
   walnutFinish.roughness = 0.84;
+  const backWood = surface(walnutFinish, "back"),
+    roofWood = surface(walnutFinish, "roof");
   const walnut = [0x926441, 0x74503a, 0x9b704c, 0x7e573e];
   const slatColor = () => walnut[Math.floor(rand() * walnut.length)];
-  part(room, -5, 1.6, 0, 0.1, 3.2, 7, 0xefe0c9, plaster);
+  part(room, -5, 1.6, 0, 0.1, 3.2, 7, 0xefe0c9, surface(plaster, "wall"));
   part(room, -4.94, 0.056, 0, 0.05, 0.112, 7, white, plaster);
   part(south, 0, 1.6, 3.54, 10, 3.2, 0.07, 0x291810);
   part(south, -2.72, 1.6, 3.495, 4.55, 3.2, 0.04, 0xefe0c9, plaster);
@@ -163,7 +190,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
       0.091,
       0.09,
       slatColor(),
-      walnutFinish,
+      backWood,
       slat,
     ).rotation.z = Math.PI / 2;
 
@@ -219,7 +246,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
       0.11,
       0.094,
       slatColor(),
-      walnutFinish,
+      roofWood,
       slat,
     ).rotation.y = Math.PI / 2;
   for (const x of [-3.95, -1.2, 1.65, 3.98]) {
@@ -242,21 +269,27 @@ export function build(T, scene, config, sky, renderer, finishes) {
     for (const [i, title] of titles.entries()) {
       c.save();
       c.translate(64 + 128 * i, 256);
-      c.fillStyle = "#ecd49d";
+      c.fillStyle = i % 3 ? "#f6dfae" : "#fff7e5";
+      for (const y of [-228, 222]) c.fillRect(-53, y, 106, 3);
+      c.fillRect(-18, 148, 36, 34);
+      c.fillRect(-8, -181, 16, 16);
+      c.font = "bold 23px Georgia";
+      c.fillText("0" + (i + 1), -14, -125);
+
       c.fillRect(-48, -213, 96, 6);
       c.fillRect(-48, 207, 96, 6);
       c.rotate(-Math.PI / 2);
-      c.font = i % 2 ? "bold 48px Georgia" : "bold 46px Arial";
+      c.font = i % 2 ? "bold 54px Georgia" : "bold 52px Arial";
       c.textAlign = "center";
-      c.fillText(title, 0, 14, 340);
+      c.fillText(title, -4, 14, 226);
       c.restore();
     }
   });
-  const foil = new T.MeshStandardMaterial({
+  const foil = new T.MeshBasicMaterial({
     map: ink,
     transparent: true,
     depthWrite: false,
-    roughness: 0.58,
+    toneMapped: false,
   });
   const spines = titles.map((_, i) => {
     const geo = plane.clone();
@@ -266,21 +299,32 @@ export function build(T, scene, config, sky, renderer, finishes) {
     return geo;
   });
   const colors = [
-    0x25405a, 0x9a4628, 0xd5be9e, 0x602e20, 0x292d38, 0x31564d, 0x995e31,
-    0xb2aaa1,
+    0x394756, 0xbd5e32, 0xe4d9be, 0x802e22, 0x232832, 0x354f47, 0xaf7538,
+    0xc5aca0,
   ];
-  const binding = bevel(0.05, 0.28, 0.02, 0.007, 1);
+
   function book(p, w, h, d, tint) {
-    part(p, 0, 0, 0, w - 0.005, h - 0.006, d - 0.011, 0xe2d4b7, plain);
+    // A closed volume needs only one solid and two inset page edges.
+    part(p, 0, 0, 0, w, h, d, tint, cover);
     for (const sign of [-1, 1])
-      part(p, (sign * (w - 0.003)) / 2, 0, 0, 0.003, h, d, tint, cover);
-    part(p, 0, 0, d / 2 - 0.005, w / 0.05, h / 0.28, 1, tint, cover, binding);
+      part(
+        p,
+        0,
+        sign * (h / 2 + 0.0002),
+        0,
+        w - 0.006,
+        d - 0.012,
+        1,
+        0xe2d4b7,
+        plain,
+        plane,
+      ).rotation.x = (-sign * Math.PI) / 2;
     const type = Math.floor(rand() * spines.length);
     part(
       p,
       0,
       0,
-      d / 2 + 0.0053,
+      d / 2 + 0.0005,
       w * 0.89,
       h * 0.94,
       1,
@@ -295,7 +339,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
       const h = 0.226 + rand() * 0.13,
         w = 0.031 + rand() * 0.032,
         d = 0.15 + rand() * 0.067;
-      const lean = j === n - 1 && x - start < 0.69 && n % 2 ? -0.21 : 0;
+      const lean = j === n - 1 && x - start < 0.69 && n % 2 ? -0.29 : 0;
       const volume = group(p, [
         x + w / 2 - (Math.sin(lean) * h) / 2,
         y + (Math.cos(lean) * h) / 2 - (Math.sin(lean) * w) / 2,
@@ -330,6 +374,37 @@ export function build(T, scene, config, sky, renderer, finishes) {
     depthWrite: false,
     toneMapped: false,
   });
+  // Small framed landscapes on the shelves, all sharing one painted print.
+  const landscape = new T.MeshBasicMaterial({
+    map: texture(256, 320, (c) => {
+      c.fillStyle = "#e9c9a3";
+      c.fillRect(0, 0, 256, 320);
+      c.fillStyle = "#bb633e";
+      c.beginPath();
+      c.arc(164, 97, 46, 0, Math.PI * 2);
+      c.fill();
+      ["#a97961", "#784c35", "#434a42", "#222d28"].forEach((tone, i) => {
+        c.fillStyle = tone;
+        c.beginPath();
+        c.moveTo(0, 320);
+        for (let x = 0; x <= 256; x += 2)
+          c.lineTo(
+            x,
+            148 + i * 38 + 32 * Math.cos(x / 60 + 2 * i) + 9 * Math.sin(x / 22),
+          );
+        c.lineTo(256, 320);
+        c.fill();
+      });
+    }),
+    toneMapped: false,
+  });
+  function framedPrint(bay, x, angle) {
+    const mount = group(bay, [x, 0.151, 0.01], angle);
+    mount.rotation.x = -0.15;
+    part(mount, 0, 0, 0, 0.226, 0.301, 0.019, 0x382515, timber);
+    part(mount, 0, 0, 0.01, 0.209, 0.279, 0.006, white);
+    part(mount, 0, 0, 0.014, 0.18, 0.231, 1, 0xffffff, landscape, plane);
+  }
   const orbitRing = new T.TorusGeometry(0.135, 0.005, 7, 36);
   const shelving = f.builtInShelving;
   const side = group(room, shelving.position, Math.PI / 2);
@@ -349,13 +424,17 @@ export function build(T, scene, config, sky, renderer, finishes) {
       part(shelf, 0, y + 0.22, -0.158, 3.95, 0.4, 1, 0xffffff, wash, plane);
       for (let j = -2; j < 2; j++) {
         const bay = group(shelf, [j * 0.99 + 0.495, y + 0.024, 0.082]);
+        shadow(bay, 0, 0.001, 0, 1.04, 0.34);
         const decor = (i * 3 + j + 2 + offset) % 8;
-        if (i === 4 && (j === -2 || j === 0)) {
+        if ((i + offset + j * 2) % 5 === 1 && i < 4) {
+          framedPrint(bay, 0.249, -0.19);
+          books(bay, -0.42, 0, 0, 7);
+        } else if (i === 4 && (j === -2 || j === 0)) {
           books(bay, -0.425, 0, 0, 7);
         } else if (decor === 0) {
           for (const x of [-0.2, 0.2]) {
-            part(bay, x, 0.094, 0, 0.365, 0.185, 0.25, 0x9e7653, cover);
-            part(bay, x, 0.19, 0, 0.372, 0.018, 0.258, 0xcda982, cover);
+            part(bay, x, 0.094, 0, 0.365, 0.185, 0.25, 0x70513c, cover);
+            part(bay, x, 0.19, 0, 0.372, 0.018, 0.258, 0x916f50, cover);
             part(bay, x, 0.11, 0.128, 0.116, 0.041, 0.009, gold, metal);
             part(bay, x, 0.11, 0.134, 0.096, 0.025, 0.005, white);
           }
@@ -477,16 +556,38 @@ export function build(T, scene, config, sky, renderer, finishes) {
     }),
     toneMapped: false,
   });
-  part(frame, 0, 0, 0.056, 0.816, 1.02, 1, 0xffffff, print, plane);
+  part(frame, 0, 0, 0.059, 0.816, 1.02, 1, 0xffffff, print, plane);
   for (const x of [-0.23, 0.23])
     rod(frame, [x, 0.74, -0.03], [x, 0.74, 0.17], 0.016, gold, metal);
   rounded(frame, 0, 0.74, 0.17, 0.73, 0.05, 0.065, 0.01, gold, metal);
   part(frame, 0, 0.713, 0.17, 0.68, 0.005, 0.044, 0xffdfa1, lit);
 
-  const blade = leaf();
+  const blade = leaf(4, 6),
+    smallLeaf = leaf(2, 4);
   const foliage = new T.MeshStandardMaterial({
     side: T.DoubleSide,
     roughness: 0.48,
+  });
+  foliage.map = texture(128, 256, (c) => {
+    const g = c.createLinearGradient(0, 0, 128, 0);
+    for (const [x, tone] of [
+      [0, "#97ab76"],
+      [0.48, "#cee7b8"],
+      [0.5, "#fffdd1"],
+      [0.52, "#9cbe82"],
+      [1, "#f3ffd7"],
+    ])
+      g.addColorStop(x, tone);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 256);
+    c.strokeStyle = "#ffffff44";
+    for (let i = 0; i <= 272; i += 15)
+      for (const x of [0, 128]) {
+        c.beginPath();
+        c.moveTo(64, i);
+        c.quadraticCurveTo(64, i - 6, x, i - 28);
+        c.stroke();
+      }
   });
   const pot = new T.CylinderGeometry(0.2, 0.145, 0.38, 40);
   light(frame, 0, 0.71, 0.31, 0.89, 0.82);
@@ -513,7 +614,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
         narrow ? 0.14 : 0.43,
         green[i % 4],
         foliage,
-        blade,
+        s < 0.4 ? smallLeaf : blade,
       );
       l.rotation.set(
         (1 - t) * (narrow ? 0.35 : 1.08) + rand() * 0.25,
@@ -546,7 +647,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
           0.06,
           0x4d6d30,
           foliage,
-          blade,
+          smallLeaf,
         );
         l.rotation.z = Math.PI + 0.86 * Math.cos(a * 4);
       }
@@ -569,7 +670,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
   );
   part(meeting, 0, 0, 0, 1, 1, 1, 0x82401f, timber, edge);
   const top = new T.CylinderGeometry(0.539, 0.535, 0.021, 80);
-  part(meeting, 0, 0.7295, 0, 1, 1, 1, 0x965132, timber, top);
+  part(meeting, 0, 0.7295, 0, 1, 1, 1, 0x965132, surface(timber, "table"), top);
   part(
     meeting,
     0,
@@ -830,15 +931,31 @@ export function build(T, scene, config, sky, renderer, finishes) {
   }
   // Two separate ceiling mounts and staggered brass shades.
   const [tableX, , tableZ] = f.meetingTable.position;
+  const diffuser = new T.MeshBasicMaterial({
+    map: texture(128, 128, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, "#9f6226");
+      g.addColorStop(0.47, "#ffde91");
+      g.addColorStop(0.86, "#ffffdf");
+      g.addColorStop(1, "#fff8e1");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    }),
+    toneMapped: false,
+  });
   const bell = new T.LatheGeometry(
     [
       [0.185, 0],
-      [0.185, 0.036],
-      [0.18, 0.063],
+      [0.186, 0.008],
+      [0.18, 0.014],
+      [0.18, 0.036],
+      [0.176, 0.063],
       [0.163, 0.093],
       [0.125, 0.121],
       [0.063, 0.144],
-      [0.04, 0.153],
+      [0.032, 0.154],
+      [0.026, 0.176],
+      [0.001, 0.176],
     ].map(([r, y]) => new T.Vector2(r, y)),
     40,
   );
@@ -852,9 +969,22 @@ export function build(T, scene, config, sky, renderer, finishes) {
     rod(pendant, [0, drop, 0], [0, 0.15, 0], 0.012, gold, metal);
     part(pendant, 0, 0.167, 0, 0.079, 0.062, 0.079, gold, metal, cyl);
     part(pendant, 0, 0, 0, 1, 1, 1, gold, metal, bell);
-    part(pendant, 0, 0.003, 0, 0.374, 0.013, 0.374, 0xffce82, lit, cyl);
-    part(pendant, 0, -0.011, 0, 0.349, 0.091, 0.349, 0xffebb0, lit, ball);
-    glow(pendant, 0, -0.048, 0, 0.81);
+    part(
+      pendant,
+      0,
+      -0.002,
+      0,
+      0.374,
+      0.012,
+      0.374,
+      0x895028,
+      metal,
+      new T.CylinderGeometry(0.5, 0.5, 1, 40),
+    );
+    for (const h of [0.186, 0.199, 0.213])
+      part(pendant, 0, h, 0, 0.061, 0.01, 0.061, 0xb4854a, metal, cyl);
+    part(pendant, 0, 0, 0, 0.359, 0.123, 0.359, 0xffffff, diffuser, ball);
+    glow(pendant, 0, -0.064, 0, 0.39);
   }
   light(room, tableX, 1.81, tableZ, 2.5, 3.6);
   light(room, 1.3, 2.49, -0.61, 2.8, 3.48);
@@ -863,7 +993,18 @@ export function build(T, scene, config, sky, renderer, finishes) {
 
   const desk = group(room, f.executiveDesk.position, f.executiveDesk.rotationY);
   const { width: deskWidth, depth: deskDepth } = f.executiveDesk.size;
-  rounded(desk, 0, 0.721, 0, deskWidth, 0.058, deskDepth, 0.011, oak, timber);
+  rounded(
+    desk,
+    0,
+    0.721,
+    0,
+    deskWidth,
+    0.058,
+    deskDepth,
+    0.011,
+    oak,
+    surface(timber, "desk"),
+  );
   rounded(
     desk,
     0,
@@ -957,7 +1098,17 @@ export function build(T, scene, config, sky, renderer, finishes) {
   const jute = fabric.clone();
   jute.map = weave;
 
-  part(rug, 0, 0.013, 0.25, 3.55, 0.024, 2.65, 0xffe3b4, jute);
+  part(
+    rug,
+    0,
+    0.013,
+    0.25,
+    3.55,
+    0.024,
+    2.65,
+    0xffe3b4,
+    surface(jute, "floor"),
+  );
   for (const s of [-1, 1]) {
     for (const inset of [0, 0.045]) {
       part(
@@ -1175,7 +1326,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
   shadow(desk, 0.705, 0.752, -0.175, 0.29, 0.29);
   part(desk, 0, 0.722, 0.48, 2.56, 0.004, 0.004, gold, metal);
   rounded(desk, 0.13, 0.754, 0.13, 0.82, 0.008, 0.45, 0.003, 0x332922, cover);
-  const keys = bevel(0.024, 0.011, 0.024, 0.003, 1);
+  const keys = new T.BoxGeometry(0.023, 0.011, 0.023);
   function keyboard(p, x, y, z, width) {
     const body = group(p, [x, y, z]);
     body.scale.setScalar(width / 0.42);
@@ -1346,7 +1497,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
     new T.TubeGeometry(lead, 16, 0.005, 6, false),
   );
   part(monitor, 0.041, -0.329, -0.181, 0.056, 0.004, 0.056, dark, plain, cyl);
-  // A separate hinge keeps the base level when the lid tilts.
+  // Monitor control buttons along the underside of the bezel.
   for (const sign of [-1, 1]) {
     for (let i = 0; i < 6; i++)
       part(
@@ -1406,6 +1557,84 @@ export function build(T, scene, config, sky, renderer, finishes) {
     0x777a7b,
     metal,
   );
+  // Anodised aluminium lids with machined vents, a recessed hinge and
+  // an inlaid geometric mark. Paint sub-millimetre features on the metal.
+  function casing(small) {
+    const map = texture(768, 384, (c) => {
+      const g = c.createLinearGradient(48, 0, 527, 529);
+      const stops = small
+        ? ["#888581", "#ded9cd", "#a9a299", "#76716d"]
+        : ["#3c4149", "#767b83", "#343942", "#252731"];
+      stops.forEach((tone, i) => g.addColorStop([0, 0.28, 0.77, 1][i], tone));
+      c.fillStyle = g;
+      c.fillRect(0, 0, 768, 384);
+      for (let i = 0; i < 384; i++) {
+        c.fillStyle = i % 2 ? "#ffffff0a" : "#00000008";
+        c.fillRect(0, i, 768, 1);
+      }
+      if (small) {
+        c.translate(384, 177);
+        c.fillStyle = "#34363c";
+        for (let i = 0; i < 4; i++) {
+          c.rotate(Math.PI / 2);
+          c.beginPath();
+          c.moveTo(0, -46);
+          c.lineTo(33, -9);
+          c.lineTo(0, -17);
+          c.fill();
+        }
+      } else {
+        c.fillStyle = "#101218";
+        for (const x of [44, 502]) {
+          for (let i = 0; i < 32; i++) c.fillRect(x + i * 7, 52, 4, 28);
+          for (let i = 0; i < 46; i++) c.fillRect(x + i * 5, 306, 3, 15);
+          c.fillStyle = "#b7b3a8";
+          c.fillRect(x, 83, 217, 1);
+          c.fillStyle = "#101218";
+        }
+        c.fillRect(545, 250, 112, 29);
+        c.fillStyle = "#f4c68d";
+        c.font = "bold 14px monospace";
+        c.fillText("U L T R A", 562, 269);
+      }
+    });
+    return new T.MeshStandardMaterial({
+      map,
+      metalness: 0.82,
+      roughness: 0.32,
+    });
+  }
+  const pivot = new T.TorusGeometry(0.044, 0.004, 8, 32);
+  part(monitor, 0, 0, -0.064, 1, 1, 1, 0xb2afa8, metal, pivot);
+  part(
+    monitor,
+    0,
+    0,
+    -0.067,
+    0.076,
+    0.016,
+    0.076,
+    0x51565e,
+    metal,
+    cyl,
+  ).rotation.x = Math.PI / 2;
+  for (const s of [-1, 1]) {
+    for (const j of [-1, 1])
+      part(
+        monitor,
+        s * 0.102,
+        j * 0.05,
+        -0.062,
+        0.009,
+        0.004,
+        0.009,
+        0x9d9fa1,
+        metal,
+        cyl,
+      ).rotation.x = Math.PI / 2;
+    part(basePlate, s * 0.111, -0.12, -0.002, 0.092, 0.014, 0.023, dark, metal);
+    part(basePlate, s * 0.189, -0.141, 0.077, 0.003, 0.006, 0.039, 0x16161a);
+  }
   function screen(p, w, h, small) {
     rounded(p, 0, 0, 0, w + 0.014, h + 0.015, 0.022, 0.006, 0x1c1e22);
     const map = texture(small ? 1024 : 1536, 640, (c) =>
@@ -1415,7 +1644,20 @@ export function build(T, scene, config, sky, renderer, finishes) {
     const display = new T.MeshBasicMaterial({ map, toneMapped: false });
     if (!small) display.userData.searchField = hitsSearch;
     part(p, 0, 0, 0.0112, w, h, 1, 0xffffff, display, plane);
-    part(p, 0, 0, -0.011, 0.994 * w, 0.989 * h, 0.004, 0x45464b, metal);
+    rounded(
+      p,
+      0,
+      0,
+      -0.011,
+      w + 0.009,
+      h + 0.009,
+      0.009,
+      0.004,
+      small ? 0xb7b2a9 : 0x626670,
+      metal,
+    );
+    part(p, 0, 0, -0.0165, w, h, 1, 0xffffff, casing(small), plane).rotation.y =
+      Math.PI;
     part(
       p,
       0,
@@ -1460,38 +1702,49 @@ export function build(T, scene, config, sky, renderer, finishes) {
     [chair, 1],
     [desk, 1],
   ];
-  // From outside, keycaps and book spines occupy only a few pixels.
-  // Share the instance transforms and materials across both detail levels.
-  const distant = new Map([
-    [binding, new T.BoxGeometry(0.05, 0.28, 0.02)],
-    [keys, new T.BoxGeometry(0.024, 0.011, 0.024)],
-    [blade, leaf(2, 5)],
-  ]);
-  const details = [];
   const pickable = [];
-  for (const { mat, geo, list } of batches.values()) {
-    for (const root of [room, roof, south]) {
-      const parts = list.filter(
-        ({ obj }) =>
-          (ancestor(obj, roof) ? roof : ancestor(obj, south) ? south : room) ===
-          root,
-      );
-      if (!parts.length) continue;
-      geo.computeBoundingBox();
-      const batch = new T.InstancedMesh(geo, mat, parts.length);
-      batch.userData.ids = parts.map(({ obj, color }, i) => {
-        batch.setMatrixAt(i, obj.matrixWorld);
-        batch.setColorAt(i, new T.Color(color));
-        const target = targets.find(([root]) => ancestor(obj, root));
-        obj.removeFromParent();
-        return target?.[1] ?? -1;
-      });
-      if (distant.has(geo))
-        details.push({ batch, full: geo, simple: distant.get(geo) });
-      root.add(batch);
-      if (mat !== glass && mat !== shade && mat !== wash) pickable.push(batch);
+  const modes = [];
+  glass.opacity = 0.125;
+  const zones = [
+    [rear, "library"],
+    [side, "library"],
+    [cabinet, "library"],
+    [roof, "roof"],
+    [south, "back"],
+    [desk, "work"],
+    [chair, "work"],
+    [monitor, "work"],
+    [lamp, "work"],
+    [meeting, "meeting"],
+  ];
+  const zoneOf = (obj, mat) => {
+    if (!mat.isMeshStandardMaterial) return "trim";
+    return zones.find(([root]) => ancestor(obj, root))?.[1] ?? "room";
+  };
+  const ownerOf = (obj) =>
+    targets.find(([root]) => ancestor(obj, root))?.[1] ?? -1;
+  const meshes = bakeMeshes(T, batches, zoneOf, ownerOf);
+  for (const batch of meshes) {
+    const mat = batch.material;
+    const name = surfaces.get(mat);
+    if (name && atlas) {
+      projectLight(T, batch.geometry, name);
+      mat.aoMap = atlas;
+      mat.aoMapIntensity = 1;
     }
+    batch.castShadow =
+      mat !== glass && batch.userData.zone !== "roof" && !mat.transparent;
+    batch.receiveShadow = true;
+    if (mat !== glass && mat !== shade && mat !== wash) pickable.push(batch);
+    if (mat.isMeshStandardMaterial)
+      modes.push({
+        batch,
+        full: mat,
+        light: lighting.lightweight(mat, !!mat.aoMap),
+      });
+    room.add(batch);
   }
+  batches.clear();
   const probe = environment(T, renderer, scene);
   const sun = new T.DirectionalLight(0xffd4aa, 2);
   sun.castShadow = true;
@@ -1509,20 +1762,18 @@ export function build(T, scene, config, sky, renderer, finishes) {
   sun.shadow.bias = -0.00018;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   function quality(high) {
-    probe(high);
-    glass.opacity = high ? 0.19 : 0.105;
-    glass.envMap = scene.environment;
-    metal.envMap = scene.environment;
-    glass.envMapIntensity = high ? 1.3 : 0.62;
-    glass.needsUpdate = true;
+    if (high && !scene.environment) probe(true);
+    for (const { batch, full, light } of modes)
+      batch.material = high ? full : light;
+    glass.opacity = 0.14;
+    glass.envMapIntensity = 0.94;
+    if (high) {
+      glass.envMap = scene.environment;
+      metal.envMap = scene.environment;
+    }
   }
   quality(false);
   const fog = new T.Fog(0x9296b2, 35, 124);
-  scene.fog = fog;
-  for (const mesh of pickable) {
-    mesh.castShadow = mesh.material !== glass && mesh.parent !== roof;
-    mesh.receiveShadow = true;
-  }
   const hemi = new T.HemisphereLight(0xcde2ff, 0xe1bca6, 1.5);
   scene.add(sun, hemi);
   const city = new T.Mesh(
@@ -1544,6 +1795,7 @@ export function build(T, scene, config, sky, renderer, finishes) {
   scene.background = new T.Color(0x181d24);
   function theme(id) {
     const preset = config.lightingPresets.find((t) => t.id === id);
+    lighting.theme(preset);
     daylight.value = id === "siang" ? 1 : 0;
     sun.color.set(preset.sunColor);
     sun.position.fromArray(preset.sunPosition);
@@ -1575,6 +1827,10 @@ export function build(T, scene, config, sky, renderer, finishes) {
  `,
       );
   };
+  // Long, thin walls share very large bounding spheres. Tighter boxes
+  // keep shelves behind the camera out of the draw and picking passes.
+  const frustum = new T.Frustum(),
+    viewProjection = new T.Matrix4();
   theme(config.meta.defaultLighting);
   return {
     room,
@@ -1582,9 +1838,24 @@ export function build(T, scene, config, sky, renderer, finishes) {
     fog,
     portrait: print,
     laptopScreen,
-    setDistant(value) {
-      for (const { batch, full, simple } of details)
-        batch.geometry = value ? simple : full;
+    cull(camera, far) {
+      if (!room.visible) return;
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(
+        viewProjection.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        ),
+      );
+      const shadows =
+        renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
+      for (const mesh of meshes) {
+        const { boundingBox, boundingSphere } = mesh.geometry;
+        mesh.visible =
+          shadows ||
+          ((!far || boundingSphere.radius > 0.39) &&
+            frustum.intersectsBox(boundingBox));
+      }
     },
     quality,
     pickable,
