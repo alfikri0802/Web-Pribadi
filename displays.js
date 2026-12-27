@@ -28,7 +28,7 @@ export function paintDisplay(c, laptop) {
     box(0, 0, w, 640, 0, "#12110f");
     c.textAlign = "center";
     text("Jejak & Pencapaian", w / 2, 320, "bold 62px Georgia", "#fff4dd");
-    text("AL FIKRI   ·   LT. 28", w / 2, 386, "23px Arial", "#ffb664");
+    text("ALFIKRI   ·   LT. 28", w / 2, 386, "23px Arial", "#ffb664");
     return;
   }
   const bg = c.createLinearGradient(0, 0, w, 640);

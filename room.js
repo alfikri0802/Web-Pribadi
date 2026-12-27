@@ -779,7 +779,7 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
   const title = texture(512, 256, (c) => {
     c.fillStyle = "#ffda90";
     c.font = "54px Georgia";
-    c.fillText("Al Fikri", 32, 130);
+    c.fillText("Alfikri", 32, 130);
     c.font = "24px monospace";
     c.fillText("CURRICULUM VITAE", 32, 178);
   });

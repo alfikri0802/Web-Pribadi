@@ -10,6 +10,22 @@ import { createGallery, projects } from "./gallery.js";
 const $ = (s) => document.querySelector(s);
 const pins = [...document.querySelectorAll(".pins button")];
 const icons = {
+  external: "M5 19 19 5M6 5h13v13",
+  bolt: "M14 2 3 14h8l-1 8 11-12h-8z",
+  rocket:
+    "M8 12C11 5 16 2 22 2c0 6-3 11-10 14zM10 8H6l-4 5 6-1M16 14v4l-5 4 1-6M6 15c-3 0-4 4-4 7 3-1 7-1 7-4zM18 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  shovel:
+    "m10 14 7-7m-2-2 4 4c2-2 3-4 3-7-3 0-5 1-7 3zM7 10l7 7-4 4c-2 1-5 1-8 1 0-3 0-6 1-8z",
+  risk: "M10 20H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4M6 13l4-4 2 2 4-5M17 12l5 2v2c0 3-2 5-5 6-3-1-5-3-5-6v-2z",
+  checklist:
+    "M6 2h12q3 0 3 3v14q0 3-3 3H6q-3 0-3-3V5q0-3 3-3zM7 7l1 1 2-2m-3 6 1 1 2-2m-3 6 1 1 2-2M13 7h4m-4 5h4m-4 5h4",
+  users:
+    "M14 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M2 21v-2q0-5 5-5h5q5 0 5 5v2M17 3a4 4 0 0 1 0 8m2 4q3 1 3 5v1",
+  handshake:
+    "M4 7H1v10h3zM20 7h3v10h-3zM4 8l4-2 4 1m8 1-5-2-7 5q1 3 5 0l6 5-4 4-6-1-5-4m13 3-3-2m6-1-1 1",
+  download: "M12 2v13m-6-6 6 6 6-6M3 15v4q0 2 2 2h14q2 0 2-2v-4",
+  whatsapp:
+    "M3.7 17.3a10 10 0 1 1 3 3L2 22zM8 7c-3 3 6 12 9 9l.6-1.6-3-1.5-1.3 1.2a9 9 0 0 1-3.4-3.4l1.2-1.3-1.5-3z",
   file: "M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5",
   code: "M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18",
   chat: "M4 17a10 10 0 1 1 4 4L2 22zM8 12h.5m3.5 0h.5m3.5 0h.5",
@@ -33,19 +49,25 @@ document
   );
 
 const email = $("#email").textContent.trim();
-$("#copy").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(email);
-    $("#copy span").textContent = "Tersalin ✓";
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents($("#email"));
-    const selection = getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    $("#copy span").textContent = "Salin alamat yang dipilih";
-  }
-};
+const copyButtons = document.querySelectorAll("[data-copy]");
+for (const button of copyButtons) {
+  button.onclick = async () => {
+    const label = button.querySelector("span");
+    try {
+      await navigator.clipboard.writeText(email);
+      label.textContent = "Tersalin ✓";
+    } catch {
+      const address = $("#email");
+      address.scrollIntoView({ block: "center" });
+      const range = document.createRange();
+      range.selectNodeContents(address);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      label.textContent = "Salin alamat yang dipilih";
+    }
+  };
+}
 
 const log = $("#history"),
   input = $("#cmd");
@@ -54,17 +76,20 @@ const responses = new Map([
     "help",
     "Pilih atau ketik perintah: tentang, proyek, kontak, tema [siang|golden_hour|malam], clear.",
   ],
-  ["about", $("#about").textContent.trim().replace(/\s+/g, " ")],
+  [
+    "about",
+    Array.from(
+      document.querySelectorAll("#about h2, #about h3, #about em, #about p"),
+      (el) => el.textContent.trim().replace(/\s+/g, " "),
+    ).join("\n"),
+  ],
   [
     "projects",
     projects
       .map(({ name, category }, i) => `${i + 1}. ${name} — ${category}`)
       .join("\n"),
   ],
-  [
-    "contact",
-    [email, $("#whatsapp").href, "https://github.com/alfikri0802"].join("\n"),
-  ],
+  ["contact", [email, $("#whatsapp").href, $("#github").href].join("\n")],
   ["clear", ""],
 ]);
 function run(command) {
@@ -83,8 +108,9 @@ function run(command) {
     log.replaceChildren();
     return;
   }
+  const responseStart = log.scrollHeight;
   log.append(
-    "fikri:~$ " +
+    "alfikri:~$ " +
       command +
       "\n" +
       (responses.get(command) ?? "Perintah tidak dikenal. Ketik help."),
@@ -96,7 +122,7 @@ function run(command) {
     log.append(a);
   }
   log.append("\n");
-  log.scrollTop = log.scrollHeight;
+  log.scrollTop = command === "about" ? responseStart : log.scrollHeight;
 }
 for (const name of responses.keys()) {
   const b = document.createElement("button");
@@ -148,11 +174,20 @@ function panel(objectId, zoom = false) {
       .querySelectorAll("article")
       .forEach((a) => (a.hidden = a.id !== article));
     dialog.classList.toggle("console", zoom && id === 1);
-    dialog.classList.toggle("phone", id === 2);
-    dialog.classList.toggle("docked", id === 2 && zoom);
+    const info = article === "about" || article === "contacts";
+    dialog.classList.toggle("info", info);
+    dialog.classList.toggle("contact", article === "contacts");
+    $("#title").hidden = info;
+    dialog.setAttribute(
+      "aria-labelledby",
+      info ? article + "-heading" : "title",
+    );
     dialog.classList.toggle("gallery", article === "portfolio");
 
-    if (id === 2) $("#copy span").textContent = "Salin email";
+    if (article === "contacts") {
+      for (const button of copyButtons)
+        button.querySelector("span").textContent = "Salin Email";
+    }
     if (!dialog.open) dialog.showModal();
     if (article === "portfolio") {
       gallery.reset();
