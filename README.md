@@ -50,7 +50,7 @@ Setelah PR digabung, buka **Settings → Pages → Deploy from a branch**. Pilih
 - Ubah teks profil, alamat email dan tautan WhatsApp di `index.html`. Terminal mengambil data kontak dari halaman itu.
 - Foto galeri ada di `assets/jejak/`. Judul, kategori, deskripsi, dan nama berkas ada di `jejak.js`. Setelah mengubah kartu, perbarui tampilan laptop `assets/jejak/layar.jpg` dengan tangkapan layar galeri berasio 16:10. Tur hanya memuat pratinjau ini sampai galeri dibuka.
 - Tangkapan layar tiga proyek ada di `assets/portfolio/`. Untuk mengganti gambar, unggah berkas baru ke folder itu dan sesuaikan jalur relatif `image` di `gallery.js`. Pilih gambar di galeri untuk membukanya dalam ukuran penuh.
-- Tombol **Unduh CV Resmi** di Tentang Saya dan Kontak memakai berkas yang sama. Ganti `assets/CV.pdf` saat memperbarui CV.
+- Tombol **Unduh CV (PDF)** di Tentang Saya dan Kontak mengunduh satu berkas berisi CV dan daftar riwayat hidup. Ganti `assets/CV.pdf` saat memperbarui CV.
 
 ## Pemeriksaan
 
