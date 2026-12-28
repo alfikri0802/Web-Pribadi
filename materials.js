@@ -61,29 +61,26 @@ export async function prepareFinishes() {
       metalness,
     });
   }
+  // Start decoding the four small, local assets while the other finishes
+  // are built. The room is still usable if an individual file is missing.
+  async function load(url) {
+    const image = new Image();
+    image.src = url;
+    try {
+      await image.decode();
+      return image;
+    } catch {
+      return null;
+    }
+  }
+  const photos = Promise.all([
+    load("./assets/walnut.webp"),
+    load("./assets/walnut-normal.webp"),
+    load("./assets/walnut-roughness.webp"),
+    load("./assets/venice.webp"),
+  ]);
   const lines = Array.from({ length: 512 }, noise);
   const { sin, cos } = Math;
-  const timber = await surface(
-    (x, y) => {
-      const v =
-        y +
-        10 * sin(x * 0.012 + y * 0.023) +
-        3 * sin(x * 0.031 + y * 0.05) +
-        0.25 * sin(x * 0.118);
-      const pore = lines[Math.floor(v + 512) % 512] * 28 + noise() * 16;
-      const ring = sin(v * 0.39 + sin(v * 0.17) * 3);
-      const grain =
-        ring * 22 +
-        15 * sin(v * 0.095 + sin(x * 0.016)) +
-        12 * cos(v * 0.14) +
-        sin(v * 2.5) * 8 +
-        pore -
-        29 * Math.pow(Math.max(0, ring), 8);
-      return [213 + grain, 128 + grain, 191 - grain];
-    },
-    0.52,
-    0.0015,
-  );
   const fabric = await surface(
     (x, y) => {
       const thread =
@@ -132,10 +129,30 @@ export async function prepareFinishes() {
     0.0003,
     0.35,
   );
+  const [wood, relief, rough, sunset] = await photos;
   return (T) => {
-    const materials = { timber, fabric, plaster, metal, cover, glass };
+    const materials = { fabric, plaster, metal, cover, glass };
     for (const key of Object.keys(materials))
       materials[key] = makeMaterial(T, materials[key]);
+    function tile(image) {
+      if (!image) return null;
+      const tex = new T.Texture(image);
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.needsUpdate = true;
+      return tex;
+    }
+    const grain = tile(wood || cover.canvases[0]);
+    grain.colorSpace = T.SRGBColorSpace;
+    grain.anisotropy = 2;
+    materials.timber = new T.MeshStandardMaterial({
+      map: grain,
+      normalMap: tile(relief),
+      normalScale: new T.Vector2(0.67, 0.67),
+      roughnessMap: tile(rough),
+      roughness: rough ? 0.62 : 0.44,
+    });
+    materials.hdr = tile(sunset);
+    if (materials.hdr) materials.hdr.wrapT = T.ClampToEdgeWrapping;
     materials.glass.transparent = true;
     materials.glass.opacity = 0.12;
     materials.glass.depthWrite = false;
@@ -143,37 +160,52 @@ export async function prepareFinishes() {
   };
 }
 
-// The small light probe represents the two window walls, a warm ceiling
-// strip and the floor. It is never rendered by the main camera.
-export function environment(T, renderer, scene) {
+// Venice Sunset, downsampled in linear radiance before logarithmic encoding.
+// The same sun direction (+X, -Z) is used by the dome and the window probe.
+export const skyGLSL = `
+  uniform sampler2D radiance;
+  vec3 decodeSky(vec2 coord){
+    return (exp2(texture2D(radiance,coord).rgb*14.)-1.)*.0625;
+  }
+  vec3 skyLight(vec3 d){
+    vec2 coord=vec2(atan(d.z,d.x)*.159155+.69,asin(clamp(d.y,-1.,1.))*.31831+.5);
+    return decodeSky(coord);
+  }
+`;
+
+// Capture the HDR sky through the two windows plus the local light strips.
+// Skip PMREM on the default path. Only retain the finished cube-UV atlas.
+export function environment(T, renderer, hdr, size) {
   const studio = new T.Scene();
   const geo = new T.SphereGeometry(6, 24, 12);
   const sky = new T.ShaderMaterial({
     side: T.BackSide,
+    uniforms: { radiance: { value: hdr } },
     vertexShader: `varying vec3 direction;
-  void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 direction;
-  void main(){
-   vec3 d=normalize(direction);
-   vec3 rgb=mix(vec3(.16,.095,.055),vec3(.15,.21,.35),smoothstep(-.4,.35,d.y));
-   if(max(d.x,-d.z)>.6 && abs(d.y)<.57){
-    rgb+=mix(vec3(2.9,1.32,.62),vec3(.62,1.18,2.3),smoothstep(-.26,.27,d.y));
-    if(fract(atan(d.z,d.x)*3.)<.06)rgb*=.08;
-   }
-   if(d.y>.6 && abs(abs(d.x)-.38)<.043)rgb+=vec3(7.,5.,3.);
-   if(d.z>.7 && abs(d.y-.24)<.04)rgb+=vec3(4.,2.,.9);
-   gl_FragColor=vec4(rgb,1.);
-  }`,
+      void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:
+      skyGLSL +
+      `varying vec3 direction;
+    void main(){
+      vec3 d=normalize(direction);
+      vec3 rgb=mix(vec3(.16,.095,.055),vec3(.15,.21,.35),smoothstep(-.4,.35,d.y));
+      if(max(d.x,-d.z)>.6 && abs(d.y)<.57){
+        rgb+=mix(vec3(1.3,.68,.35),vec3(.48,.74,1.2),smoothstep(-.26,.27,d.y));
+        rgb+=min(skyLight(d)*.88,vec3(8.));
+        if(fract(atan(d.z,d.x)*3.)<.06)rgb*=.08;
+      }
+      if(d.y>.6 && abs(abs(d.x)-.38)<.043)rgb+=vec3(7.,5.,3.);
+      if(d.z>.7 && abs(d.y-.24)<.04)rgb+=vec3(4.,2.,.9);
+      gl_FragColor=vec4(rgb,1.);
+    }`,
   });
   studio.add(new T.Mesh(geo, sky));
-  let probe;
-  return (high) => {
-    const pmrem = new T.PMREMGenerator(renderer);
-    probe?.dispose();
-    probe = pmrem.fromScene(studio, 0, 0.1, 12, { size: high ? 256 : 64 });
-    scene.environment = probe.texture;
-    pmrem.dispose();
-  };
+  const pmrem = new T.PMREMGenerator(renderer);
+  const probe = pmrem.fromScene(studio, 0, 0.1, 12, { size });
+  pmrem.dispose();
+  geo.dispose();
+  sky.dispose();
+  return probe;
 }
 
 // A single tiled herringbone surface, with grain along each board.

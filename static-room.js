@@ -1,3 +1,5 @@
+import { skyGLSL } from "./materials.js";
+
 // The room is rigid. Flatten each material into a few spatially local meshes
 // once, keeping the owner of every triangle for occlusion-aware ray picking.
 export function bakeMeshes(T, batches, zoneOf, ownerOf) {
@@ -151,11 +153,47 @@ export function projectLight(T, g, surface) {
 
 // On integrated GPUs use the precomputed diffuse field in place of five
 // per-pixel lights. The reflection still follows the real view direction.
-export function roomLighting(T, atlas) {
+export function roomLighting(T, atlas, hdr) {
+  const direction = { value: new T.Vector3() };
   const sky = { value: new T.Color() },
     sun = { value: new T.Color() },
     warm = { value: 1 };
   const cache = new Map();
+  // ACES normally runs only on the default framebuffer. Apply it to
+  // PBR surfaces before writing the compact sRGB effects buffer as well.
+  // The alpha of opaque varnished surfaces doubles as a reflection mask.
+  function full(source, surface) {
+    const floor = source.userData.parquet;
+    if (floor || surface === "desk" || surface === "table")
+      source.defines.VARNISH = floor ? "0.32" : "0.55";
+    if (source.userData.leaf) source.defines.LEAF = 1;
+    source.onBeforeCompile = (shader) => {
+      shader.uniforms.sunDirection = direction;
+      shader.uniforms.sunTint = sun;
+      shader.fragmentShader =
+        `#ifndef TONE_MAPPING
+          #include <tonemapping_pars_fragment>
+        #endif
+        uniform vec3 sunDirection, sunTint;
+        ` +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `#ifdef LEAF
+            vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
+            float through=max(0.,-dot(worldNormal,sunDirection));
+            outgoingLight+=diffuseColor.rgb*sunTint*vec3(1.2,1.36,.53)*through;
+          #endif
+          #include <opaque_fragment>
+          #ifndef TONE_MAPPING
+            gl_FragColor.rgb=ACESFilmicToneMapping(gl_FragColor.rgb);
+            #ifdef VARNISH
+              if(inverseTransformDirection(normal,viewMatrix).y>.9) gl_FragColor.a=VARNISH;
+            #endif
+          #endif`,
+        );
+    };
+    return source;
+  }
   function lightweight(source, mapped) {
     if (!source.isMeshStandardMaterial) return source;
     const key = source.uuid + mapped;
@@ -168,12 +206,19 @@ export function roomLighting(T, atlas) {
       defines: {
         ...(source.map ? { TEXTURED: 1 } : {}),
         ...(mapped ? { BAKED: 1 } : {}),
+        ...(source.userData.leaf ? { LEAF: 1 } : {}),
+        ...(source.normalMap && mapped && !source.userData.batten
+          ? { RELIEF: 1 }
+          : {}),
         ...(source.metalness > 0.7 ? { BRASS: 1 } : {}),
       },
       uniforms: {
         sky,
         sun,
         warm,
+        direction,
+        radiance: { value: hdr },
+        relief: { value: source.normalMap },
         field: { value: atlas },
         grain: { value: source.map },
         repeat: { value: source.map?.repeat ?? new T.Vector2(1, 1) },
@@ -197,7 +242,15 @@ export function roomLighting(T, atlas) {
       fragmentShader: `
         varying vec3 tint, N, world;
         varying vec2 st;
-        uniform vec3 sky,sun;
+        uniform vec3 sky,sun,direction;
+        #ifdef BRASS
+          ${skyGLSL}
+        #endif
+        #ifdef RELIEF
+          uniform sampler2D relief;
+          #define USE_NORMALMAP_TANGENTSPACE
+          #include <normalmap_pars_fragment>
+        #endif
         uniform float warm,alpha;
         uniform sampler2D grain;
         #ifdef BAKED
@@ -210,15 +263,20 @@ export function roomLighting(T, atlas) {
             base*=texture2D(grain,st);
           #endif
           vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
+          #ifdef RELIEF
+            vec3 local=texture2D(relief,st).xyz*2.-1.;
+            local.xy*=.72;
+            n=normalize(getTangentFrame(world,n,st)*local);
+          #endif
           vec3 view=normalize(cameraPosition-world);
           vec3 r=reflect(-view,n);
           vec3 honey=vec3(1.,.56,.255)*warm;
-          float lit=max(dot(n,vec3(.78,.32,-.53)),0.);
+          float lit=max(dot(n,direction),0.);
           vec3 light=sky*(.48+.21*n.y+.12*n.x-.09*n.z);
           #ifdef BAKED
             vec3 sampleLight=texture2D(field,lightUV).rgb;
             float ambient=sampleLight.r;
-            light=(light+sun*lit*sampleLight.b*.97+honey*sampleLight.g*.96)*(.1+.9*ambient*ambient);
+            light=(light*.92+sun*lit*sampleLight.b*1.23+honey*sampleLight.g*.96)*(.1+.9*ambient*ambient);
             // Soft light bounced from the recessed ceiling strips.
             float line=min(min(abs(world.x-3.98),abs(world.x-1.65)),min(abs(world.x+1.2),abs(world.x+3.95)));
             light+=honey*smoothstep(2.8,3.1,world.y)*(.34+.33/(1.+line*line*17.));
@@ -228,11 +286,15 @@ export function roomLighting(T, atlas) {
             vec3 e=world-vec3(-2.,1.87,.6);
             light+=sun*lit*.56+honey*(.12/(.09+dot(d,d))+.52/(.45+dot(e,e)));
           #endif
+          #ifdef LEAF
+            light+=sun*vec3(1.2,1.36,.53)*max(-dot(n,direction),0.);
+          #endif
           vec3 rgb=base.rgb*light;
           #ifdef BRASS
             float skyBand=smoothstep(.50,.73,max(-r.z,r.x))*(1.-smoothstep(.18,.58,abs(r.y)));
             float rail=1.-smoothstep(.012,.14,abs(abs(r.x)-.38));
             vec3 env=vec3(.116,.097,.087)+skyBand*mix(vec3(1.6,.89,.46),vec3(.69,.98,1.32),smoothstep(-.31,.25,r.y));
+            env+=skyBand*min(skyLight(r)*1.6,vec3(6.))*sky;
             env+=honey*rail*smoothstep(.26,.71,r.y)*2.2;
             env+=honey*1.3*pow(max(dot(r,vec3(-.52,.28,.806)),0.),42.);
             float panes=smoothstep(.12,.39,abs(fract(r.x*2.4+r.z*1.4)-.5));
@@ -241,7 +303,7 @@ export function roomLighting(T, atlas) {
           #else
             float rim=1.-max(dot(n,view),0.);
             rgb+=sky*(.009+.062*rim*rim)*smoothstep(.4,.96,max(-r.z,r.x));
-            float spec=max(dot(r,vec3(.78,.32,-.53)),0.);
+            float spec=max(dot(r,direction),0.);
             rgb+=sun*.095*pow(spec,18.);
             #ifdef BAKED
               rgb+=honey*.055*pow(max(r.y,0.),5.)*sampleLight.g;
@@ -249,6 +311,9 @@ export function roomLighting(T, atlas) {
           #endif
           gl_FragColor=vec4(rgb,base.a);
           #include <tonemapping_fragment>
+          // Split tone in the existing pass. Keep screens and text neutral.
+          float l=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+          gl_FragColor.rgb*=mix(vec3(.97,1.,1.08),vec3(1.07,1.01,.955),smoothstep(.02,.62,l));
           #include <colorspace_fragment>
         }`,
     });
@@ -256,8 +321,10 @@ export function roomLighting(T, atlas) {
     return material;
   }
   return {
+    full,
     lightweight,
     theme(preset) {
+      direction.value.fromArray(preset.sunPosition).normalize();
       sky.value.set(0xdfebff).multiplyScalar(preset.ambientIntensity * 1.9);
       sun.value.set(preset.sunColor).multiplyScalar(preset.sunIntensity * 0.59);
       warm.value = preset.id === "siang" ? 0.68 : 1;
