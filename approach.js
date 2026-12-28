@@ -307,7 +307,7 @@ export function exterior(T, scene, sky, level, windowMap, facade) {
       map: windowMap,
       transparent: true,
       depthWrite: false,
-      toneMapped: true,
+      toneMapped: false, // The office texture already contains the ACES transform.
     }),
   );
   officeWindow.rotation.y = Math.PI;

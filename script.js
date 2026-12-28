@@ -384,6 +384,41 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
   camera.position.set(0, 1.6, -16);
   camera.lookAt(0, 1.6, 0);
   renderer.render(scene, camera);
+  // Avoid multisampling the entire 3D scene during slow swipes. Keep
+  // normal canvas antialiasing at rest, including on low-memory phones.
+  const travel =
+    constrained &&
+    !reduced &&
+    renderer.getContext().getContextAttributes()?.antialias
+      ? createTravelBuffer()
+      : null;
+  function createTravelBuffer() {
+    const buffer = new T.WebGLRenderTarget(48, 32, {
+      colorSpace: T.SRGBColorSpace,
+    });
+    const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const copy = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.MeshBasicMaterial({
+        map: buffer.texture,
+        toneMapped: false,
+        depthWrite: false,
+        depthTest: false,
+      }),
+    );
+    // Warm both indoor and street shaders in the small target before
+    // the first scroll, without changing the camera path.
+    renderer.setRenderTarget(buffer);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    return (warmup = false) => {
+      if (!warmup) buffer.setSize(canvas.width, canvas.height);
+      renderer.setRenderTarget(buffer);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(copy, flat);
+    };
+  }
   ready = true;
   const enter = flight(T, steps[0].camera);
   const curve = (points) => new T.CatmullRomCurve3(points.map(V));
@@ -513,8 +548,9 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
       size();
     }
   };
-  function render(shutter = 0) {
+  function render(shutter = 0, moving = false) {
     if (effects) effects.render(scene, camera, shutter);
+    else if (moving && travel && pixelBudget < maxMovingPixels) travel();
     else renderer.render(scene, camera);
   }
   function onScroll() {
@@ -541,7 +577,8 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
       size();
     }, 120);
   });
-  let pixelBudget = constrained ? 320000 : 650000;
+  const maxMovingPixels = constrained ? 320000 : 650000;
+  let pixelBudget = maxMovingPixels;
   let slowFrames = 0,
     fastFrames = 0;
   let restoreTimer;
@@ -600,10 +637,7 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
         pixelBudget = Math.max(148000, Math.floor(pixelBudget * 0.62));
         slowFrames = 0;
       } else if (fastFrames === 60) {
-        pixelBudget = Math.min(
-          constrained ? 320000 : 650000,
-          Math.ceil(pixelBudget * 1.25),
-        );
+        pixelBudget = Math.min(maxMovingPixels, Math.ceil(pixelBudget * 1.25));
         fastFrames = 0;
       }
     }
@@ -721,7 +755,8 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
       moving && !initial && !reduced && elapsed < 80
         ? Math.min(0.42, 7 / elapsed)
         : 0;
-    render(shutter);
+    if (lastStop === -1) travel?.(true);
+    render(shutter, moving);
     if (!moving) {
       restoreTimer = setTimeout(() => {
         if (!frame && !document.hidden && drawingSize(false)) render();
