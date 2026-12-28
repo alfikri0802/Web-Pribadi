@@ -1,9 +1,18 @@
 import { bakeMeshes, projectLight, roomLighting } from "./static-room.js";
 import { paintDisplay, paintPhone, hitsSearch } from "./displays.js";
-import { environment, parquet } from "./materials.js";
+import { environment, parquet, skyGLSL } from "./materials.js";
 import { shapes } from "./shapes.js";
 // Dimensions in metres. Static parts sharing geometry and finish are batched.
-export function build(T, scene, config, sky, renderer, finishes, atlas) {
+export function build(
+  T,
+  scene,
+  config,
+  sky,
+  renderer,
+  finishes,
+  atlas,
+  constrained,
+) {
   const f = config.layout.furniture;
   const room = new T.Group(),
     roof = new T.Group();
@@ -25,13 +34,9 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
     return map;
   }
 
-  const lighting = roomLighting(T, atlas);
-  const { timber, fabric, metal, plaster, glass, cover } = finishes;
+  const { timber, fabric, metal, plaster, glass, cover, hdr } = finishes;
+  const lighting = roomLighting(T, atlas, hdr);
   metal.envMapIntensity = 0.62;
-  // Mirror the tile at plank joints so the grain and relief meet at the seam.
-  for (const tex of [timber.map, timber.bumpMap])
-    tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping;
-  timber.map.anisotropy = 2;
   const { bevel, leaf } = shapes(T);
   const plain = new T.MeshStandardMaterial({ roughness: 0.52 });
   const lit = new T.MeshBasicMaterial({ toneMapped: false });
@@ -144,6 +149,7 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
   room.add(south);
   part(room, 0, -0.095, 0, 10, 0.14, 7, dark);
   const floor = parquet(T, timber, rand);
+  floor.material.userData.parquet = true;
   part(
     room,
     0,
@@ -568,6 +574,7 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
     side: T.DoubleSide,
     roughness: 0.48,
   });
+  foliage.userData.leaf = true;
   foliage.map = texture(128, 256, (c) => {
     const g = c.createLinearGradient(0, 0, 128, 0);
     for (const [x, tone] of [
@@ -1641,7 +1648,15 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
       paintDisplay(c, small),
     );
     map.anisotropy = 4;
-    const display = new T.MeshBasicMaterial({ map, toneMapped: false });
+    // At a distance the pane and its bezel can share a depth value.
+    // Bias only the pixels of the display, keeping its picking plane fixed.
+    const display = new T.MeshBasicMaterial({
+      map,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.1,
+      polygonOffsetUnits: -2,
+    });
     if (!small) display.userData.searchField = hitsSearch;
     part(p, 0, 0, 0.0112, w, h, 1, 0xffffff, display, plane);
     rounded(
@@ -1739,13 +1754,13 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
     if (mat.isMeshStandardMaterial)
       modes.push({
         batch,
-        full: mat,
+        full: lighting.full(mat, name),
         light: lighting.lightweight(mat, !!mat.aoMap),
       });
     room.add(batch);
   }
   batches.clear();
-  const probe = environment(T, renderer, scene);
+  let probe;
   const sun = new T.DirectionalLight(0xffd4aa, 2);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -1757,19 +1772,27 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
     far: 35,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.setScalar(constrained ? 768 : 1024);
   sun.shadow.normalBias = 0.006;
   sun.shadow.bias = -0.00018;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  // Filter the single cached sun shadow over a wider radius at dusk.
+  renderer.shadowMap.type = T.PCFShadowMap;
   function quality(high) {
-    if (high && !scene.environment) probe(true);
+    if (high && !probe && renderer.extensions.has("EXT_color_buffer_float")) {
+      probe = environment(T, renderer, hdr, constrained ? 64 : 128);
+      scene.environment = probe.texture;
+    }
     for (const { batch, full, light } of modes)
       batch.material = high ? full : light;
     glass.opacity = 0.14;
     glass.envMapIntensity = 0.94;
-    if (high) {
-      glass.envMap = scene.environment;
-      metal.envMap = scene.environment;
+    metal.envMap = glass.envMap = high ? scene.environment : null;
+    if (!high) {
+      scene.environment = null;
+      probe?.dispose();
+      probe = null;
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
     }
   }
   quality(false);
@@ -1780,6 +1803,9 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
   // to image height once so the skyline stays level even on tall screens.
   const dome = new T.SphereGeometry(1, 80, 40);
   const { position: domePosition, uv: domeUV } = dome.attributes;
+  // Map the upper HDR sky once here, keeping the seam outside the
+  // panorama and avoiding per-fragment trigonometry on mobile.
+  const skyUV = new T.BufferAttribute(new Float32Array(domeUV.count * 2), 2);
   for (let i = 0; i < domeUV.count; i++) {
     const y = domePosition.getY(i);
     // Keep similar detail above and below the horizon, reserving more
@@ -1788,9 +1814,12 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
     // Frame the illuminated tower between the office mullions and keep
     // it clear of the main tower on the approach from the avenue.
     const u = domeUV.getX(i);
+    const elevation = Math.atan2(y + 0.36, Math.sqrt(Math.max(0, 1 - y * y)));
+    skyUV.setXY(i, 1.19 - u, 0.5 + elevation / Math.PI);
     const street = Math.max(0, Math.sin(u * 2 * Math.PI));
     domeUV.setXY(i, u + 0.05 * street * street, v);
   }
+  dome.setAttribute("skyUV", skyUV);
   sky.wrapS = T.MirroredRepeatWrapping;
   sky.repeat.x = 2;
   sky.offset.x = -0.89;
@@ -1810,6 +1839,7 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
     const preset = config.lightingPresets.find((t) => t.id === id);
     lighting.theme(preset);
     daylight.value = id === "siang" ? 1 : 0;
+    sun.shadow.radius = id === "siang" ? 1.55 : 2.5;
     sun.color.set(preset.sunColor);
     sun.position.fromArray(preset.sunPosition);
     sun.intensity = preset.sunIntensity * 0.8;
@@ -1827,13 +1857,25 @@ export function build(T, scene, config, sky, renderer, finishes, atlas) {
   const daylight = { value: 0 };
   city.material.onBeforeCompile = (shader) => {
     shader.uniforms.daylight = daylight;
+    shader.uniforms.radiance = { value: hdr };
+    shader.vertexShader =
+      "attribute vec2 skyUV; varying vec2 hdrUV;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n hdrUV=skyUV;",
+      );
     shader.fragmentShader =
-      "uniform float daylight;\n" +
+      skyGLSL +
+      "varying vec2 hdrUV; uniform float daylight;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `
  #include <map_fragment>
+ // Leave the original city and mountain silhouettes intact.
  vec3 rgb=diffuseColor.rgb;
+ vec3 clouds=decodeSky(hdrUV);
+ float upper=smoothstep(.51,.88,vMapUv.y);
+ rgb=mix(rgb,(clouds/(.45+clouds))*diffuse,upper*${hdr ? ".19" : "0."});
  float lum=dot(rgb,vec3(.25,.6,.15));
  vec3 day=mix(vec3(.18,.31,.49),vec3(.96,.95,.91),sqrt(lum));
  diffuseColor.rgb=mix(rgb,day,smoothstep(.39,.54,vMapUv.y)*daylight);

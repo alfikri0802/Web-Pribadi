@@ -310,7 +310,20 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMappingExposure = 0.94;
-  const model = build(T, scene, config, sky, renderer, finishes(T), atlas);
+  const constrained =
+    navigator.deviceMemory <= 4 ||
+    navigator.hardwareConcurrency <= 4 ||
+    matchMedia("(pointer: coarse)").matches;
+  const model = build(
+    T,
+    scene,
+    config,
+    sky,
+    renderer,
+    finishes(T),
+    atlas,
+    constrained,
+  );
   // Start compiling while the city is built. The room and its lights must
   // be visible here so Three.js prepares the same variants used on entry.
   scene.fog = model.fog;
@@ -460,21 +473,50 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
     renderer.shadowMap.needsUpdate = true;
     request();
   };
-  $("#quality").onclick = () => {
-    high = !high;
-    model.quality(high);
-    renderer.shadowMap.enabled = high;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = true;
-    if (high && !model.room.visible) {
-      // Prepare the shadow-enabled variants at the toggle, before the flight.
-      model.room.visible = true;
-      renderer.compile(scene, camera);
-      model.room.visible = false;
+  let effects = null;
+  const quality = $("#quality");
+  quality.onclick = async () => {
+    quality.disabled = true;
+    try {
+      if (!high) {
+        const { createEffects } = await import("./effects.js");
+        effects = createEffects(T, renderer, constrained);
+      } else {
+        effects.dispose();
+        effects = null;
+      }
+      model.quality(!!effects);
+      renderer.shadowMap.enabled = !!effects;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+      if (effects) {
+        const visible = model.room.visible;
+        model.room.visible = true;
+        try {
+          effects.prepare(scene, camera);
+        } finally {
+          model.room.visible = visible;
+        }
+      }
+    } catch (error) {
+      console.warn("Efek tambahan tidak tersedia", error);
+      effects?.dispose();
+      effects = null;
+      renderer.setRenderTarget(null);
+      renderer.shadowMap.enabled = false;
+      model.quality(false);
+    } finally {
+      high = !!effects;
+      quality.disabled = false;
+      quality.querySelector("span").textContent = high ? "Tinggi" : "Ringan";
+      slowFrames = fastFrames = 0;
+      size();
     }
-    $("#quality span").textContent = high ? "Tinggi" : "Ringan";
-    size();
   };
+  function render(shutter = 0) {
+    if (effects) effects.render(scene, camera, shutter);
+    else renderer.render(scene, camera);
+  }
   function onScroll() {
     destination = T.MathUtils.lerp(
       tourStart,
@@ -499,8 +541,6 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
       size();
     }, 120);
   });
-  const constrained =
-    navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
   let pixelBudget = constrained ? 320000 : 650000;
   let slowFrames = 0,
     fastFrames = 0;
@@ -509,7 +549,8 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
     if (!document.hidden) request();
   });
   function drawingSize(moving) {
-    const budget = high ? Infinity : moving ? pixelBudget : 2100000;
+    const stillBudget = constrained ? 1100000 : 2100000;
+    const budget = moving ? pixelBudget : stillBudget;
     const ratio = Math.min(
       devicePixelRatio,
       high ? 1.5 : 1,
@@ -519,8 +560,11 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
       renderer.getPixelRatio() !== ratio ||
       canvas.width !== Math.floor(innerWidth * ratio) ||
       canvas.height !== Math.floor(innerHeight * ratio)
-    )
+    ) {
       renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
+      return true;
+    }
+    return false;
   }
   function size() {
     camera.aspect = innerWidth / innerHeight;
@@ -546,9 +590,10 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
   }
   function draw(now) {
     frame = 0;
-    const elapsed = last === null ? 16.67 : Math.max(1, now - last);
+    const initial = last === null;
+    const elapsed = initial ? 16.67 : Math.max(1, now - last);
     // Count consecutive slow animation frames, never the pause between swipes.
-    if (!high && last !== null) {
+    if (last !== null) {
       slowFrames = elapsed > 30 ? slowFrames + 1 : 0;
       fastFrames = elapsed < 20 ? fastFrames + 1 : 0;
       if (slowFrames === 3) {
@@ -671,16 +716,15 @@ async function init(T, config, sky, build, finishes, atlas, facade) {
       blend !== (selected < 0 ? 0 : 1);
     clearTimeout(restoreTimer);
     if (moving) drawingSize(true);
-    renderer.render(scene, camera);
-    if (
-      !moving &&
-      !high &&
-      renderer.getPixelRatio() < Math.min(devicePixelRatio, 1)
-    ) {
+    // No blur when idle, after a pause, on a jump or with reduced motion.
+    const shutter =
+      moving && !initial && !reduced && elapsed < 80
+        ? Math.min(0.42, 7 / elapsed)
+        : 0;
+    render(shutter);
+    if (!moving) {
       restoreTimer = setTimeout(() => {
-        if (frame || document.hidden) return;
-        drawingSize(false);
-        renderer.render(scene, camera);
+        if (!frame && !document.hidden && drawingSize(false)) render();
       }, 115);
     }
     if (pending && blend === 1) {

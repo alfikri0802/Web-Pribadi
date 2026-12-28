@@ -10,20 +10,35 @@ Portofolio Three.js r174 untuk GitHub Pages. Tur dimulai di lantai 1, menghadap 
 
 ## Tampilan dan kinerja
 
-Saat halaman dibuka, pengunjung melihat pratinjau menara dari lantai 1 dan indikator pemuatan. Browser memilih satu pratinjau berdasarkan orientasi layar. Tekstur dibuat bertahap sambil memuat Three.js dan satu panorama `assets/panorama.webp` untuk latar menara, pantulan kaca, dan pemandangan dari jendela kantor. Begitu tampilan 3D pertama siap, pratinjau menghilang tanpa jeda tambahan.
+Saat halaman dibuka, pengunjung melihat pratinjau menara dari lantai 1 dan indikator pemuatan. Browser memilih satu pratinjau berdasarkan orientasi layar. Tekstur dibuat bertahap sambil memuat Three.js dan panorama `assets/panorama.webp` untuk latar menara, pantulan kaca, dan pemandangan dari jendela kantor. Begitu tampilan 3D pertama siap, pratinjau menghilang tanpa jeda tambahan.
 
 Suasana awal adalah Golden Hour. Pilih Siang atau Malam Kota di **Lihat area**. Klik kolom pencarian di monitor untuk menelusuri Google di tab baru. Pilih Portofolio untuk membuka galeri. Gunakan roda mouse, geser horizontal, atau tombol panah untuk pindah proyek.
 
 | Mode | Rasio piksel maksimum | Pantulan | Bayangan |
 | --- | --- | --- | --- |
-| Ringan (awal) | 1 | Mengikuti sudut kamera | Peta cahaya dan bayangan kontak |
-| Tinggi | 1,5 | PMREM 256 px per sisi | Kontak dan peta bayangan PCF lembut 1024 px |
+| Ringan (awal) | 1 | HDRI pada logam | Peta cahaya lembut dan bayangan kontak |
+| Tinggi | 1,5 | PMREM 64 atau 128 px per sisi dan SSR pada parket serta meja | Kontak dan bayangan PCF lembut 768 atau 1024 px |
 
 Jendela menara, lobi, dan gedung sekitar berbagi tekstur `assets/fasad.webp`. Lampu jalan memakai gradasi yang dibuat sekali, dan pohon memakai dua bidang bersilang. Kamera mengikuti jalan menuju lobi dan naik ke lantai 28. Model bangunan di belakang jalur kamera dilewati saat pembuatan kawasan.
 
 Dari jauh, jendela lantai 28 memakai hasil render ruangan 400 × 128 piksel. Saat kamera mendekat, tur beralih ke geometri 3D penuh. Peta cahaya `assets/penumbra.webp` menyimpan bayangan sekitar, cahaya lampu dan paparan matahari pada permukaan tetap. Jika posisi furnitur utama diubah, perbarui peta cahaya beserta proyeksi di `static-room.js` agar bayangan tetap sesuai.
 
-Mode orbit tersedia setelah kamera mencapai Pintu Kaca. Untuk ponsel dan laptop RAM 4 GB, gunakan **Grafis → Ringan**. Resolusi menyesuaikan beban saat kamera bergerak dan kembali tajam setelah kamera berhenti. Kedua mode berhenti merender saat kamera diam. Pola parket memakai satu tekstur berulang 1024 × 1024. Tekstur bahan lain berukuran 512 × 512 dibuat sekali di browser, dengan data relief dan kekasaran dalam satu tekstur per bahan.
+Mode orbit tersedia setelah kamera mencapai Pintu Kaca. Untuk ponsel dan laptop RAM 4 GB, gunakan **Grafis → Ringan**. Resolusi menyesuaikan beban saat kamera bergerak dan kembali tajam setelah kamera berhenti. Kedua mode berhenti merender saat kamera diam. Pola parket memakai satu tekstur berulang 1024 × 1024. Bahan prosedural seperti kain dan plester memakai tekstur 512 × 512 dengan data relief dan kekasaran dalam satu tekstur per bahan.
+
+### Cahaya dan tekstur
+
+Kedua mode memakai serat kayu dari foto, normal map, langit HDRI, cahaya yang menembus daun, dan gradasi warna dengan bayangan sejuk serta sorotan hangat. Mode Ringan memakai normal map di permukaan kedua meja. Mode Tinggi memperluasnya ke furnitur kayu dan menambahkan peta kekasaran. Panorama kota tetap sama sepanjang tur.
+
+Modul `effects.js` hanya dimuat saat memilih **Lihat area → Grafis → Tinggi**. Pantulan ruang layar (SSR) hanya dapat menangkap benda yang terlihat kamera. SSR dan motion blur memakai data kedalaman yang sama. Bloom menyaring cahaya hangat pada seperempat lebar dan tinggi layar. Motion blur dibatasi hingga empat piksel, mati saat kamera berhenti, saat jeda antarframe terlalu lama, atau saat pengunjung mengaktifkan pengurangan gerakan. Kembali ke Ringan melepaskan buffer efek, peta bayangan, dan PMREM.
+
+Pada perangkat yang melaporkan RAM hingga 4 GB, paling banyak empat inti logis, atau penunjuk utama berupa sentuhan, anggaran awal saat kamera bergerak adalah 320 ribu piksel. Batas saat diam adalah 1,1 juta piksel. Pada perangkat lain angkanya 650 ribu dan 2,1 juta. Anggaran saat bergerak bisa turun hingga 148 ribu piksel jika frame lambat berulang kali.
+
+### Sumber aset
+
+Empat berkas WebP tambahan berukuran total sekitar 126 KiB dan disajikan lewat jalur relatif. Aset ini berasal dari [Poly Haven dengan lisensi CC0](https://polyhaven.com/license).
+
+- [Natural Walnut Veneer](https://polyhaven.com/a/natural_walnut_veneer) karya Jenelle van Heerden menjadi `assets/walnut.webp` dan `assets/walnut-normal.webp` (512 × 512), serta `assets/walnut-roughness.webp` (256 × 256). Peta warna dinetralkan agar dapat diwarnai ulang per papan.
+- [Venice Sunset](https://polyhaven.com/a/venice_sunset) menjadi `assets/venice.webp`. Radiansi dirata-ratakan dalam ruang linear ke 256 × 128, lalu disimpan dengan pengodean logaritmik lossless. Fungsi `decodeSky` di `materials.js` mengembalikan rentang HDR.
 
 ## GitHub Pages
 
