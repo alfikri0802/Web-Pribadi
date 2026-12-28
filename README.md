@@ -31,7 +31,7 @@ Kedua mode memakai serat kayu dari foto, normal map, langit HDRI, cahaya yang me
 
 Modul `effects.js` hanya dimuat saat memilih **Lihat area → Grafis → Tinggi**. Pantulan ruang layar (SSR) hanya dapat menangkap benda yang terlihat kamera. SSR dan motion blur memakai data kedalaman yang sama. Bloom menyaring cahaya hangat pada seperempat lebar dan tinggi layar. Motion blur dibatasi hingga empat piksel, mati saat kamera berhenti, saat jeda antarframe terlalu lama, atau saat pengunjung mengaktifkan pengurangan gerakan. Kembali ke Ringan melepaskan buffer efek, peta bayangan, dan PMREM.
 
-Pada perangkat yang melaporkan RAM hingga 4 GB, paling banyak empat inti logis, atau penunjuk utama berupa sentuhan, anggaran awal saat kamera bergerak adalah 320 ribu piksel. Batas saat diam adalah 1,1 juta piksel. Pada perangkat lain angkanya 650 ribu dan 2,1 juta. Anggaran saat bergerak bisa turun hingga 148 ribu piksel jika frame lambat berulang kali.
+Pada perangkat yang melaporkan RAM hingga 4 GB, paling banyak empat inti logis, atau penunjuk utama berupa sentuhan, anggaran awal saat kamera bergerak adalah 320 ribu piksel. Batas saat diam adalah 1,1 juta piksel. Pada perangkat lain angkanya 650 ribu dan 2,1 juta. Anggaran saat bergerak bisa turun hingga 148 ribu piksel jika frame lambat berulang kali. Di mode Ringan pada perangkat terbatas, setelah tiga frame berturut-turut lebih lambat dari 30 ms, tur memakai satu sampel per piksel untuk objek 3D selama pergerakan kamera. Saat kamera diam atau anggaran piksel kembali penuh, penghalusan tepi bawaan aktif kembali.
 
 ### Sumber aset
 

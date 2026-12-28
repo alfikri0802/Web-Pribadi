@@ -242,6 +242,10 @@ export function roomLighting(T, atlas, hdr) {
       fragmentShader: `
         varying vec3 tint, N, world;
         varying vec2 st;
+        // Three.js skips tone mapping for offscreen targets. Match the canvas.
+        #ifndef TONE_MAPPING
+        #include <tonemapping_pars_fragment>
+        #endif
         uniform vec3 sky,sun,direction;
         #ifdef BRASS
           ${skyGLSL}
@@ -310,7 +314,11 @@ export function roomLighting(T, atlas, hdr) {
             #endif
           #endif
           gl_FragColor=vec4(rgb,base.a);
+          #ifdef TONE_MAPPING
           #include <tonemapping_fragment>
+          #else
+          gl_FragColor.rgb=ACESFilmicToneMapping(gl_FragColor.rgb);
+          #endif
           // Split tone in the existing pass. Keep screens and text neutral.
           float l=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
           gl_FragColor.rgb*=mix(vec3(.97,1.,1.08),vec3(1.07,1.01,.955),smoothstep(.02,.62,l));
